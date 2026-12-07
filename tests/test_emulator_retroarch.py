@@ -36,6 +36,8 @@ def core_zip(core, content=None):
 
 
 class FakeResponse:
+    headers: dict = {}
+
     def __init__(self, status, body=b""):
         self.status = status
         self._body = body

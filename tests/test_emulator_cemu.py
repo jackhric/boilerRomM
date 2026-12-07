@@ -13,6 +13,8 @@ KEY = "0123456789abcdef0123456789abcdef"
 
 
 class FakeResponse:
+    headers: dict = {}
+
     def __init__(self, status, body=None):
         self.status = status
         self._body = body

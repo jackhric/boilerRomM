@@ -1,6 +1,7 @@
 // Couch-sized pieces for full-page screens (setup, error states). Sizes are the ones chosen in the setup design.
 import { DialogButton, Spinner } from "@decky/ui";
 import { CSSProperties, ReactNode } from "react";
+import { FOOTER } from "./tokens";
 
 export const T = {
   title: { fontSize: 40, fontWeight: 700, color: "#f1f2f3", lineHeight: 1.15, letterSpacing: "-0.01em" } as CSSProperties,
@@ -14,6 +15,13 @@ export const T = {
 
 export const column: CSSProperties = { display: "flex", flexDirection: "column" };
 export const centred: CSSProperties = { ...column, alignItems: "center", textAlign: "center", justifyContent: "center", height: "100%" };
+
+/** A full screen above Steam's footer, as setup draws it. */
+export const BIG_PAGE: CSSProperties = {
+  position: "absolute", top: 0, left: 0, right: 0, bottom: FOOTER, overflow: "hidden", padding: "48px 72px 0",
+  background: "radial-gradient(1400px 520px at 50% -12%, rgba(94,174,255,.07), rgba(94,174,255,0) 70%), #171d25",
+  color: "#d6d9dc", fontSize: 20, lineHeight: 1.4, boxSizing: "border-box",
+};
 
 /** The class of the control that takes the focus when its screen appears. */
 export const PRIMARY = "brm-primary";

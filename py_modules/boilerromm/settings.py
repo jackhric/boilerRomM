@@ -13,6 +13,8 @@ class Settings:
     scopes: list[str] = field(default_factory=list)
     roms_dir: str = ""
     sgdb_key: str = ""
+    github_token: str = ""
+    github_user: str = ""
     setup_done: bool = False
 
     def for_server(self, url: str) -> "Settings":

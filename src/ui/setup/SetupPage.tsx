@@ -1,7 +1,7 @@
 // First-run setup: eight screens, one thing on each. The screen shown follows from what is already done, so leaving
 // halfway and coming back resumes at the first step still to do.
 import { Focusable, Navigation, SteamSpinner, TextField } from "@decky/ui";
-import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FaDownload } from "react-icons/fa";
 import {
   cancelSgdbSignin, EmulatorInfo, finishSetup, installAllEmulators, refreshLibrary, setServer, setSgdbKey, SGDB_SIGN_IN, startPairing,
@@ -11,12 +11,11 @@ import { STORE_ROUTE } from "../../domain/routes";
 import { useTransparentHeader } from "../../steam";
 import { useBackendState } from "../../state";
 import { emulatorLogo } from "../emulatorLogos";
-import { FOOTER } from "../kit";
 import { backdropArt, RotatingBackdrop } from "../kit/backdrop";
 import { Guard } from "../kit/guard";
 import { QrCode } from "../kit/qr";
 import { Wordmark } from "../kit/wordmark";
-import { BigCheck, Busy, centred, Check, column, Line, PRIMARY, SetupButton, StatusRow, Steps, T } from "../kit/big";
+import { BIG_PAGE, BigCheck, Busy, centred, Check, column, Line, PRIMARY, SetupButton, StatusRow, Steps, T } from "../kit/big";
 
 type Step = "welcome" | "server" | "pair" | "verify" | "artwork" | "emulators" | "installing" | "firmware" | "ready";
 const ORDER: Step[] = ["welcome", "server", "pair", "verify", "artwork", "emulators", "installing", "firmware", "ready"];
@@ -36,11 +35,7 @@ function resume(s: State): Step {
   return s.emulators.some((e) => !e.installed && !e.error) ? "emulators" : "ready";
 }
 
-const PAGE: CSSProperties = {
-  position: "absolute", top: 0, left: 0, right: 0, bottom: FOOTER, overflow: "hidden", padding: "48px 72px 0",
-  background: "radial-gradient(1400px 520px at 50% -12%, rgba(94,174,255,.07), rgba(94,174,255,0) 70%), #171d25",
-  color: "#d6d9dc", fontSize: 20, lineHeight: 1.4, boxSizing: "border-box",
-};
+const PAGE = BIG_PAGE;
 
 function Welcome({ next }: { next(): void }) {
   return (

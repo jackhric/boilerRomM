@@ -7,6 +7,7 @@ from collections.abc import Callable, Coroutine
 from typing import Any
 
 from .emulators import Emulator
+from .emulators.github import GitHubSignin
 from .games.downloads import Downloader
 from .games.install import ROMS_FOLDER, InstallLocation
 from .games.ledger import Ledger
@@ -49,14 +50,18 @@ class Core(ABC):
     sgdb_error: str
     prefetch: ArtPrefetch
     signin: SgdbSignin
+    github: GitHubSignin
+    github_error: str
     _emit: Callable[..., Coroutine[Any, Any, None]]
     _emulator_busy: dict[str, str]
     _emulator_error: dict[str, str]
-    _emulator_versions: dict[str, tuple[float, list[dict[str, Any]]]]
     _emulator_progress: dict[str, tuple[int, int]]
     _bios_fetching: set[str]
     _progress_sent: float
     _install_all: asyncio.Task[None] | None
+    _updates: dict[str, str]
+    _updates_checked: float
+    _update_check: asyncio.Task[None] | None
     _refresh_task: asyncio.Task[None] | None
     _release_session: Callable[[], Any]
     _sgdb_session: Callable[[], Any]

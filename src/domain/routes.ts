@@ -7,3 +7,4 @@ export const CONSOLE_ROUTE = "/boilerromm/console/:platform_id";
 export const consoleRoute = (platform_id: number) => `/boilerromm/console/${platform_id}`;
 export const SETTINGS_ROUTE = "/boilerromm/settings";
 export const SETUP_ROUTE = "/boilerromm/setup";
+export const GITHUB_SIGNIN_ROUTE = "/boilerromm/github";

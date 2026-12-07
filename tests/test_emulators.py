@@ -12,6 +12,8 @@ ASSET_URL = "https://github.com/PCSX2/pcsx2/releases/download/v2.8.2/" + ASSET
 
 
 class FakeResponse:
+    headers: dict = {}
+
     def __init__(self, status, body=None):
         self.status = status
         self._body = body
@@ -226,14 +228,20 @@ async def test_the_app_installs_uninstalls_and_resets_an_emulator_and_reports_fa
         async def __aexit__(self, *a):
             return False
 
-    sessions = [Session(assets=[]), Session(), Session(), Session()]
+    sessions = [Session(assets=[]), Session()]
+    used = []
+
+    def session():
+        used.append(sessions.pop(0) if sessions else Session())
+        return used[-1]
+
     app = App(str(tmp_path / "settings.json"), "1", str(tmp_path), emit, logging.getLogger("t"),
-              data_dir=str(tmp_path / "data"), release_session_factory=lambda: sessions.pop(0))
+              data_dir=str(tmp_path / "data"), release_session_factory=session)
     assert pcsx2_of(app.state()) == {"id": "pcsx2", "name": "PCSX2", "system": "PlayStation 2", "platforms": ["ps2"], "installed": False, "version": "", "version_name": "",
                                            "firmware": False, "requires": "a BIOS", "ready": False, "configured": False,
                                      "bios": [{"platform": "ps2", "folder": app.emulators["pcsx2"].layout.bios("ps2"), "found": [], "ready": False, "expects": "scph39001.bin, ps2-0230a-20080220.bin, …"}],
                                      "firmware_installed": False, "year": 2000, "accepts": ".bin", "firmware_set": False, "firmware_label": "",
-                                     "busy": "", "error": "", "progress": None}
+                                     "busy": "", "error": "", "progress": None, "update": ""}
 
     failed = pcsx2_of(await app.emulator_install("pcsx2"))
     assert not failed["installed"] and "no asset" in failed["error"] and failed["busy"] == ""
@@ -242,8 +250,8 @@ async def test_the_app_installs_uninstalls_and_resets_an_emulator_and_reports_fa
     assert done["installed"] and done["version"] == TAG and done["configured"] and done["error"] == ""
     assert str(tmp_path / "data" / "emulators" / "pcsx2") == app.emulators["pcsx2"].home
 
-    assert [v["tag"] for v in await app.emulator_versions("pcsx2")] == [TAG, NIGHTLY]
-    assert [v["tag"] for v in await app.emulator_versions("pcsx2")] == [TAG, NIGHTLY] and len(sessions) == 1
+    assert [v["tag"] for v in (await app.emulator_versions("pcsx2"))["versions"]] == [TAG, NIGHTLY]
+    assert [v["tag"] for v in (await app.emulator_versions("pcsx2"))["versions"]] == [TAG, NIGHTLY] and used[-1].calls == []
     assert pcsx2_of(await app.emulator_install("pcsx2", NIGHTLY))["version"] == NIGHTLY
 
     inifile.update(app.emulators["pcsx2"].ini, {"UI": {"StartFullscreen": "false"}})
@@ -400,3 +408,79 @@ async def test_reset_goes_back_to_a_fresh_install_but_keeps_the_games(tmp_path):
     assert game.exists() and app.settings.roms_dir == str(tmp_path / "roms")
     fresh = App(str(tmp_path / "settings.json"), "1", str(tmp_path), emit, logging.getLogger("t"), data_dir=str(tmp_path / "data"))
     assert (fresh.settings.server_url, fresh.settings.token, fresh.settings.sgdb_key) == ("", "", "")
+
+
+def test_an_update_is_the_newest_stable_build_and_never_goes_back():
+    from boilerromm.emulators.commands import update_for
+
+    def v(tag, published, prerelease=False, name=""):
+        return {"tag": tag, "name": name or tag, "prerelease": prerelease, "published": published}
+
+    listed = [v("v1", "2026-01-01"), v("v3", "2026-03-01"), v("v4-rc", "2026-04-01", True), v("v2", "2026-02-01")]
+    assert update_for(listed, "v1", "v1") == "v3"
+    assert update_for(listed, "v3", "v3") == ""
+    assert update_for(listed, "v4-rc", "v4-rc") == ""
+    assert update_for([v("v4-rc", "2026-04-01", True)], "v1", "v1") == ""
+    moving = [v("continuous", "2026-05-01", name="Build 4400")]
+    assert update_for(moving, "continuous", "Build 4377") == "continuous"
+    assert update_for(moving, "continuous", "Build 4400") == ""
+
+
+async def test_update_all_moves_only_the_emulators_with_an_update(tmp_path, monkeypatch):
+    import logging
+
+    from boilerromm import emulators as registry
+    from boilerromm.app import App
+    from boilerromm.emulators.base import Emulator
+
+    installs = []
+
+    class Old(Emulator):
+        id, name, platforms = "old", "Old", ("a",)
+
+        def _write(self, tag):
+            os.makedirs(self.home, exist_ok=True)
+            for path in (self.executable, self.version_file):
+                with open(path, "w") as f:
+                    f.write(tag)
+
+        async def versions(self, session):
+            return [{"tag": "v2", "name": "v2", "prerelease": False, "published": "2026-02-01", "tested": False},
+                    {"tag": "v1", "name": "v1", "prerelease": False, "published": "2026-01-01", "tested": True}]
+
+        async def install(self, session, tag=""):
+            installs.append((self.id, tag))
+            self._write(tag)
+            return tag
+
+        def configure(self):
+            pass
+
+    class Current(Old):
+        id, name = "current", "Current"
+
+    class Missing(Old):
+        id, name = "missing", "Missing"
+
+    monkeypatch.setattr(registry, "ALL", (Old, Current, Missing))
+
+    async def emit(*a):
+        pass
+
+    app = App(str(tmp_path / "settings.json"), "1", str(tmp_path), emit, logging.getLogger("t"), data_dir=str(tmp_path / "data"))
+    app.emulators["old"]._write("v1")
+    app.emulators["current"]._write("v2")
+
+    checking = await app.emulators_check_updates()
+    assert checking["updates"]["checking"]
+    await app._update_check
+    assert not app.state()["updates"]["checking"]
+    assert {e["id"]: e["update"] for e in app.state()["emulators"]} == {"old": "v2", "current": "", "missing": ""}
+    assert (await app.emulators_check_updates())["updates"]["checking"] is False, "checked within the hour"
+
+    first = await app.emulators_update_all()
+    assert {e["id"]: e["busy"] for e in first["emulators"]} == {"old": "update_queued", "current": "", "missing": ""}
+    await app._install_all
+    assert installs == [("old", "v2")]
+    assert {e["id"]: (e["version"], e["busy"], e["update"]) for e in app.state()["emulators"]} == {
+        "old": ("v2", "", ""), "current": ("v2", "", ""), "missing": ("", "", "")}

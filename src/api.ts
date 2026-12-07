@@ -168,7 +168,7 @@ export interface EmulatorInfo {
   configured: boolean;
   /** One entry per platform whose folder the user fills with firmware or keys; empty when it needs none. */
   bios: BiosFolder[];
-  /** "queued" is waiting its turn behind another install. */
+  /** "queued" and "update_queued" are waiting their turn behind another install. */
   /** The firmware is where the emulator uses it (RPCS3 unpacks its own; for the rest, the files being there). */
   firmware_installed: boolean;
   /** What is installed, e.g. "ps2-0230a-20080220.bin"; "" when nothing is. */
@@ -178,10 +178,24 @@ export interface EmulatorInfo {
   /** It takes a set of files, not one. */
   firmware_set: boolean;
   year: number;
-  busy: "" | "queued" | "installing" | "firmware" | "uninstalling" | "resetting" | "fetching" | "removing";
+  busy: "" | "queued" | "update_queued" | "checking" | "installing" | "firmware" | "uninstalling" | "resetting" | "fetching" | "removing";
   error: string;
   /** Bytes of the download in flight and its size (0 when the host does not say); null when nothing is downloading. */
   progress: [done: number, total: number] | null;
+  /** The tag of a newer stable build, from the last check for updates; "" when there is none or it was not checked. */
+  update: string;
+}
+
+/** Signing in to GitHub raises the hourly limit on build lookups from the device's 60 to the user's 5,000. */
+export interface GitHubState {
+  /** Whether this build can sign in at all (it has an OAuth app's client id). */
+  available: boolean;
+  user: string;
+  signed_in: boolean;
+  /** When GitHub's hourly limit resets, in seconds since the epoch; 0 while it is not used up. */
+  limited_until: number;
+  error: string;
+  signin: { status: "idle" | "waiting" | "approved" | "expired" | "denied" | "error"; user_code: string; verification_url: string; expires_at: number; error: string };
 }
 
 export interface State {
@@ -199,6 +213,9 @@ export interface State {
   /** Whether first-run setup has been finished on this device. */
   setup_done: boolean;
   sgdb: { configured: boolean; error: string; art_ready: number; art_total: number; signin: SgdbSignin };
+  github: GitHubState;
+  /** The check for emulator updates: running now, and when it last finished (seconds since the epoch, 0 never). */
+  updates: { checking: boolean; checked_at: number };
   version: string;
 }
 
@@ -246,11 +263,20 @@ export interface LaunchTarget { rom_id: number; name: string; appid: number; exe
 export const gameVideo = callable<[rom_id: number], { rom_id: number; small: string; large: string; audio: string }>("game_video");
 /** A build of an emulator that can be installed. */
 export interface EmulatorVersion { tag: string; /** What to call it, when that is not the tag. */ name?: string; prerelease: boolean; published: string; /** The build boilerRomM is tested with. */ tested: boolean }
-export const emulatorVersions = callable<[id: string], EmulatorVersion[]>("emulator_versions");
+/** An empty list with `error` set when GitHub could not be asked and nothing was kept from before. */
+export const emulatorVersions = callable<[id: string], { versions: EmulatorVersion[]; error: string }>("emulator_versions");
 /** Installs a build, replacing the one installed; without a tag, the tested build. */
 export const installEmulator = callable<[id: string, tag?: string], State>("emulator_install");
 /** Installs every emulator that is not installed, in the background; each row reports its own outcome. */
 export const installAllEmulators = callable<[], State>("emulators_install_all");
+/** Moves every installed emulator to its newest stable build, in the background; one already on it is left alone. */
+export const updateAllEmulators = callable<[], State>("emulators_update_all");
+/** Looks for emulator updates in the background, at most hourly unless forced. */
+export const checkEmulatorUpdates = callable<[force?: boolean], State>("emulators_check_updates");
+/** Shows a code to enter at GitHub (`github.signin`) and saves the token once the user approves it. */
+export const startGithubSignin = callable<[], State>("start_github_signin");
+export const cancelGithubSignin = callable<[], State>("cancel_github_signin");
+export const githubSignOut = callable<[], State>("github_sign_out");
 export const finishSetup = callable<[], State>("finish_setup");
 /** Removes the build and keeps the settings. */
 export const uninstallEmulator = callable<[id: string], State>("emulator_uninstall");

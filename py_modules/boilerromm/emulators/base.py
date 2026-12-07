@@ -142,8 +142,7 @@ class Emulator:
 
     async def install(self, session: Session, tag: str = "") -> str:
         """Installs the tested build, or the build of another release when a tag is given."""
-        release = await releases.find(session, self.source, tag)
-        await releases.download(session, release, self.executable)
+        release = await releases.fetch(session, self.source, tag, self.executable)
         with open(self.version_file, "w", encoding="utf-8") as f:
             f.write(f"{release.tag}\n{self.version_label(release.tag, release.title)}")
         return release.tag

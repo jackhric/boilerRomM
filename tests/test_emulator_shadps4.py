@@ -25,6 +25,8 @@ def zipped(*members):
 
 
 class FakeResponse:
+    headers: dict = {}
+
     def __init__(self, status, body):
         self.status = status
         self._body = body

@@ -110,9 +110,8 @@ class ShadPs4(Emulator):
 
     # Build
     async def install(self, session: Session, tag: str = "") -> str:
-        release = await releases.find(session, self.source, tag)
         archive = self.executable + ".zip"
-        await releases.download(session, release, archive)
+        release = await releases.fetch(session, self.source, tag, archive)
         try:
             await asyncio.to_thread(self._unpack, archive)
         finally:

@@ -79,7 +79,7 @@ class Plugin:
     async def download_control(self, action: str, appid: int = 0, value: int = 0) -> dict[str, Any]:
         return await self.app.download_control(action, appid, value)
 
-    async def emulator_versions(self, emulator_id: str) -> list[dict[str, Any]]:
+    async def emulator_versions(self, emulator_id: str) -> dict[str, Any]:
         return await self.app.emulator_versions(emulator_id)
 
     async def emulator_install(self, emulator_id: str, tag: str = "") -> dict[str, Any]:
@@ -87,6 +87,21 @@ class Plugin:
 
     async def emulators_install_all(self) -> dict[str, Any]:
         return await self.app.emulators_install_all()
+
+    async def emulators_update_all(self) -> dict[str, Any]:
+        return await self.app.emulators_update_all()
+
+    async def emulators_check_updates(self, force: bool = False) -> dict[str, Any]:
+        return await self.app.emulators_check_updates(force)
+
+    async def start_github_signin(self) -> dict[str, Any]:
+        return await self.app.start_github_signin()
+
+    async def cancel_github_signin(self) -> dict[str, Any]:
+        return await self.app.cancel_github_signin()
+
+    async def github_sign_out(self) -> dict[str, Any]:
+        return await self.app.github_sign_out()
 
     async def finish_setup(self) -> dict[str, Any]:
         return await self.app.finish_setup()

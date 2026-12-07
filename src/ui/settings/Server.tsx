@@ -1,7 +1,9 @@
 import { Navigation } from "@decky/ui";
 import { useState } from "react";
-import { cancelSgdbSignin, checkConnection, ConnectionCheck, disconnect, refreshLibrary, SGDB_SIGN_IN, startSgdbSignin, State } from "../../api";
+import { FaGithub } from "react-icons/fa";
+import { cancelSgdbSignin, checkConnection, ConnectionCheck, disconnect, githubSignOut, refreshLibrary, SGDB_SIGN_IN, startSgdbSignin, State } from "../../api";
 import { formatAgo } from "../../domain/format";
+import { GITHUB_SIGNIN_ROUTE } from "../../domain/routes";
 import { SettingsSection } from "../../steam";
 import { RowButton, RowControls, SettingsBody, SettingsRow } from "../kit/settings";
 import { confirm, run } from "./common";
@@ -76,6 +78,27 @@ function Artwork({ state }: { state: State }) {
   );
 }
 
+const clock = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+function GitHub({ state }: { state: State }) {
+  const { github } = state;
+  const who = github.signed_in ? `Signed in as ${github.user || "your account"}` : "Not signed in";
+  const limit = github.limited_until ? `  ·  rate limited until ${clock(github.limited_until)}` : "";
+  return (
+    <SettingsSection title="GitHub">
+      <SettingsRow title={<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><FaGithub />Emulator updates</span>} subtitle={who + limit} error={github.error}>
+        {github.available && (
+          <RowControls swapKey={github.signed_in}>
+            {github.signed_in
+              ? <RowButton onClick={() => confirm("Sign out of GitHub?", "GitHub will rate limit emulator updates.", "Sign out", run(githubSignOut))}>Sign out</RowButton>
+              : <RowButton onClick={() => Navigation.Navigate(GITHUB_SIGNIN_ROUTE)}>Sign in</RowButton>}
+          </RowControls>
+        )}
+      </SettingsRow>
+    </SettingsSection>
+  );
+}
+
 function Account({ state }: { state: State }) {
   const ask = () => confirm("Disconnect from RomM?", "This device signs out of RomM. Games on the device and your settings are kept.", "Disconnect", run(disconnect));
   return (
@@ -94,6 +117,7 @@ export function Server({ state }: { state: State }) {
     <SettingsBody>
       <Connection state={state} />
       <Artwork state={state} />
+      <GitHub state={state} />
       <Account state={state} />
     </SettingsBody>
   );

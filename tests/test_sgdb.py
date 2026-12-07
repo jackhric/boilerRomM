@@ -15,6 +15,8 @@ JPG = b"\xff\xd8\xff\xe0" + b"j" * 20
 
 
 class FakeResponse:
+    headers: dict = {}
+
     def __init__(self, status, body=None, headers=None):
         self.status = status
         self.headers = headers or {}

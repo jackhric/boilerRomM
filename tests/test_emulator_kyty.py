@@ -40,6 +40,8 @@ def build(members=None):
 
 
 class FakeResponse:
+    headers: dict = {}
+
     def __init__(self, status, body=None):
         self.status = status
         self._body = body

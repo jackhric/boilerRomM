@@ -8,6 +8,8 @@ from boilerromm.romm.library import Game
 
 
 class FakeResponse:
+    headers: dict = {}
+
     def __init__(self, data: bytes, start: int):
         self.status = 206 if start else 200
         self._data = data[start:]

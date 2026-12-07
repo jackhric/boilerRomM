@@ -10,6 +10,8 @@ ASSET_URL = f"https://github.com/pkgforge-dev/Dolphin-emu-AppImage/releases/down
 
 
 class FakeResponse:
+    headers: dict = {}
+
     def __init__(self, status, body=None):
         self.status = status
         self._body = body

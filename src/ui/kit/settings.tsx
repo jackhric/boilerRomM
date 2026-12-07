@@ -9,6 +9,7 @@ const ERROR = "#e5484d";
 // As tall as the logo, so the controls sit level with the middle of the row instead of its top.
 const controls: CSSProperties = { display: "flex", alignItems: "center", gap: 8, minHeight: LOGO };
 const square: CSSProperties = { flex: "0 0 auto", width: 40, height: 40, minWidth: 0, padding: 0, display: "flex", alignItems: "center", justifyContent: "center" };
+const barButton: CSSProperties = { width: "auto", minWidth: 220, height: 48, padding: "0 22px", display: "flex", alignItems: "center", justifyContent: "center", gap: 12 };
 const wide: CSSProperties = { flex: "1 1 0", minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 10 };
 
 /** The body of a settings page: a list of rows. */
@@ -101,4 +102,22 @@ export function RowMoreButton({ label, disabled, onClick }: ButtonProps & { labe
 /** Something that takes the rest of the control column beside a square button, e.g. a dropdown. */
 export function RowFill({ children }: { children: ReactNode }) {
   return <div style={{ flex: "1 1 0", minWidth: 0 }}>{children}</div>;
+}
+
+/** A bar above a page's sections: what stands, on two lines, with the page's main actions beside it. */
+export function StatusBar({ title, detail, children }: { title: ReactNode; detail?: ReactNode; children?: ReactNode }) {
+  return (
+    <Focusable style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 10px 10px 18px", borderRadius: 4, marginBottom: 16, background: "rgba(255, 255, 255, 0.04)" }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ color: "#fff" }}>{title}</div>
+        {detail && <div className={gamepadDialogClasses.FieldDescription} style={{ display: "flex", alignItems: "center", gap: 6 }}>{detail}</div>}
+      </div>
+      {children}
+    </Focusable>
+  );
+}
+
+/** A button on a StatusBar. */
+export function BarButton({ icon, children, disabled, onClick }: { icon?: ReactNode; children: ReactNode; disabled?: boolean; onClick(): void }) {
+  return <DialogButton style={barButton} disabled={disabled} onClick={onClick}>{icon}{children}</DialogButton>;
 }

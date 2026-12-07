@@ -13,6 +13,8 @@ from typing import Any
 import aiohttp
 
 from . import emulators
+from .emulators import releases
+from .emulators.github import GitHubSignin
 from .games.downloads import Downloader, Job
 from .games.install import InstallLocation
 from .games.ledger import Ledger
@@ -54,11 +56,13 @@ class App(ServerCommands):
         self.emulators = {cls.id: cls(emulators.Layout(self.data_dir)) for cls in emulators.ALL}
         self._emulator_busy: dict[str, str] = {}
         self._emulator_error: dict[str, str] = {}
-        self._emulator_versions: dict[str, tuple[float, list[dict[str, Any]]]] = {}
         self._emulator_progress: dict[str, tuple[int, int]] = {}
         self._bios_fetching: set[str] = set()
         self._progress_sent = 0.0
         self._install_all: asyncio.Task[None] | None = None
+        self._updates: dict[str, str] = {}  # emulator id -> the tag of a newer stable build
+        self._updates_checked = 0.0
+        self._update_check: asyncio.Task[None] | None = None
         # No total timeout: a build is tens of megabytes on whatever connection the device has.
         self._release_session = release_session_factory or (lambda: aiohttp.ClientSession(
             timeout=aiohttp.ClientTimeout(total=None, sock_connect=30, sock_read=60), connector=aiohttp.TCPConnector(ssl=ssl_context())))
@@ -74,6 +78,9 @@ class App(ServerCommands):
         self.sgdb_error = ""
         self.prefetch = ArtPrefetch(self.art, self._changed, self._art_failed, logger)
         self.signin = SgdbSignin(self._signin_key, self._changed, logger, **(browser or {}))
+        releases.api = releases.Api(os.path.join(self.data_dir, "github.json"), self.settings.github_token, self._github_rejected)
+        self.github = GitHubSignin(self._release_session, self._changed, self._github_token)
+        self.github_error = ""
 
     # Lifecycle
     def install_launcher(self, source: str, runtime_dir: str) -> None:
@@ -97,10 +104,12 @@ class App(ServerCommands):
     async def stop(self) -> None:
         if self._refresh_task:
             self._refresh_task.cancel()
-        if self._install_all:
-            self._install_all.cancel()
+        for task in (self._install_all, self._update_check):
+            if task:
+                task.cancel()
         if self.signin.active:
             await self.signin.cancel()
+        await self.github.cancel()
         await self.prefetch.stop()
         for c in (self.sgdb, self._cdn):
             if c:
@@ -134,12 +143,14 @@ class App(ServerCommands):
             "roms_dir_exists": self.location.exists,
             "storage": self.storage(held),
             "emulators": [{**e.status(), "busy": self._emulator_busy.get(e.id, ""), "error": self._emulator_error.get(e.id, ""),
-                           "progress": self._emulator_progress.get(e.id)}
+                           "progress": self._emulator_progress.get(e.id), "update": self._updates.get(e.id, "")}
                           for e in self.emulators.values()],
+            "updates": {"checking": self._update_check is not None, "checked_at": self._updates_checked},
             "setup_done": self.settings.setup_done,
             "sgdb": {"configured": self.sgdb is not None, "error": self.sgdb_error,
                      "art_ready": self.art.count(self.library.games.values()), "art_total": len(self.library.games),
                      "signin": self.signin.as_dict()},
+            "github": self._github_state(),
             "version": self.version,
         }
 
@@ -162,6 +173,8 @@ class App(ServerCommands):
         if self.signin.active:
             await self.signin.cancel()
         await self.clear_sgdb_key()
+        await self.github_sign_out()
+        releases.api.clear()
         self.art.clear()
         for emulator in self.emulators.values():
             try:
@@ -170,5 +183,7 @@ class App(ServerCommands):
                 self.log.warning("%s was not removed: %s", emulator.name, e)
         self._emulator_busy.clear()
         self._emulator_error.clear()
+        self._updates.clear()
+        self._updates_checked = 0.0
         self._emulator_progress.clear()
         return await self.disconnect()

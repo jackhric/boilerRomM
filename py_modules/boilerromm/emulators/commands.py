@@ -9,8 +9,22 @@ from typing import Any
 
 from .. import emulators
 from ..core import Core
+from ..emulators import github, releases
 from ..emulators.progress import Counted
 from ..games.install import Target
+
+
+def update_for(versions: list[dict[str, Any]], tag: str, name: str) -> str:
+    """The tag of the newest stable build when it is newer than the installed one; "" when there is nothing to update to.
+    A build released under a tag that moves (Vita3K's "continuous") is told apart by its name."""
+    stable = [v for v in versions if not v["prerelease"]]
+    newest = max(stable, key=lambda v: v["published"] or "", default=None)
+    if not newest or (newest["tag"], newest["name"]) == (tag, name):
+        return ""
+    installed = next((v for v in versions if v["tag"] == tag and v["tag"] != newest["tag"]), None)
+    if installed and installed["published"] >= newest["published"]:
+        return ""  # a pre-release chosen over it, or the same build
+    return str(newest["tag"])
 
 
 class EmulatorCommands(Core):
@@ -33,18 +47,53 @@ class EmulatorCommands(Core):
         self._changed()
         return self.state()
 
-    async def emulator_versions(self, emulator_id: str) -> list[dict[str, Any]]:
-        """The builds on offer, asked from the project at most every ten minutes (GitHub limits anonymous requests)."""
+    async def emulator_versions(self, emulator_id: str) -> dict[str, Any]:
+        """The builds on offer, or why GitHub could not say; `releases.api` keeps its answers, so asking again is cheap."""
         emulator = self.emulators.get(emulator_id)
         if not emulator:
             raise ValueError("Unknown emulator")
-        cached = self._emulator_versions.get(emulator_id)
-        if cached and time.monotonic() - cached[0] < 600:
-            return cached[1]
-        async with self._release_session() as session:
-            listed = await emulator.versions(session)
-        self._emulator_versions[emulator_id] = (time.monotonic(), listed)
-        return listed
+        try:
+            async with self._release_session() as session:
+                return {"versions": await emulator.versions(session), "error": ""}
+        except Exception as e:
+            self.log.warning("versions of %s: %s", emulator_id, e)
+            return {"versions": [], "error": str(e) or type(e).__name__}
+        finally:
+            self._changed()  # a request may have used up GitHub's limit, which the GitHub row shows
+
+    # GitHub
+    def _github_state(self) -> dict[str, Any]:
+        return {"available": bool(github.CLIENT_ID), "user": self.settings.github_user, "signed_in": bool(self.settings.github_token),
+                "limited_until": releases.api.limited_until if releases.api.limited else 0, "error": self.github_error,
+                "signin": self.github.state.as_dict()}
+
+    async def _github_token(self, token: str, user: str) -> None:
+        self.settings.github_token, self.settings.github_user = token, user
+        self.store.save(self.settings)
+        releases.api.token, releases.api.limited_until = token, 0.0
+        self.github_error = ""
+
+    def _github_rejected(self) -> None:
+        self.settings.github_token, self.settings.github_user = "", ""
+        self.store.save(self.settings)
+        self.github_error = "GitHub sign-in expired. Sign in again."
+        self._changed()
+
+    async def start_github_signin(self) -> dict[str, Any]:
+        await self.github.start()
+        return self.state()
+
+    async def cancel_github_signin(self) -> dict[str, Any]:
+        await self.github.cancel()
+        return self.state()
+
+    async def github_sign_out(self) -> dict[str, Any]:
+        await self.github.cancel()
+        self.settings.github_token, self.settings.github_user = "", ""
+        self.store.save(self.settings)
+        releases.api.token, self.github_error = "", ""
+        self._changed()
+        return self.state()
 
     def _downloaded(self, emulator_id: str, done: int, total: int) -> None:
         self._emulator_progress[emulator_id] = (done, total)
@@ -61,6 +110,8 @@ class EmulatorCommands(Core):
                 emulator.prepare()
             finally:
                 self._emulator_progress.pop(emulator.id, None)
+            if self._updates.get(emulator.id) == emulator.version:
+                self._updates.pop(emulator.id)
             if emulator.bios_platforms():
                 # A step of its own on screen: it can take minutes, and is not the emulator downloading.
                 self._emulator_busy[emulator.id] = "firmware"
@@ -72,30 +123,82 @@ class EmulatorCommands(Core):
         """Installs every emulator that is not installed, one after another, in the background. Each stands alone:
         one that fails is reported on its own row and the rest carry on."""
         waiting = [e.id for e in self.emulators.values() if not e.version and not self._emulator_busy.get(e.id)]
-        for emulator_id in waiting:
-            self._emulator_busy[emulator_id] = "queued"
-            self._emulator_error.pop(emulator_id, None)
-        if waiting:
-            previous = self._install_all
-            self._install_all = asyncio.create_task(self._install_queued(waiting, previous))
+        return self._queue(waiting, "queued", self.emulator_install)
+
+    async def emulators_update_all(self) -> dict[str, Any]:
+        """Moves every emulator with an update to its project's newest stable build, the same way as installing them all."""
+        waiting = [e.id for e in self.emulators.values() if e.version and self._updates.get(e.id) and not self._emulator_busy.get(e.id)]
+        return self._queue(waiting, "update_queued", self._emulator_update)
+
+    async def _emulator_update(self, emulator_id: str) -> None:
+        emulator = self.emulators[emulator_id]
+        self._emulator_busy[emulator_id] = "checking"
+        self._changed()
+        try:
+            async with self._release_session() as session:
+                listed = await emulator.versions(session)
+        except Exception as e:
+            self.log.warning("checking %s for updates failed: %s", emulator_id, e)
+            self._emulator_error[emulator_id] = str(e) or type(e).__name__
+            return
+        finally:
+            self._emulator_busy.pop(emulator_id, None)
+            self._changed()
+        target = update_for(listed, emulator.version, emulator.version_name)
+        if target:
+            await self.emulator_install(emulator_id, target)
+
+    async def emulators_check_updates(self, force: bool = False) -> dict[str, Any]:
+        """Looks for newer stable builds of the installed emulators, in the background and at most hourly unless forced.
+        Each lookup counts against GitHub's hourly limit, though answers already kept serve for free."""
+        if self._update_check or (not force and time.time() - self._updates_checked < 3600):
+            return self.state()
+        self._update_check = asyncio.create_task(self._check_updates())
         self._changed()
         return self.state()
 
-    async def _install_queued(self, waiting: list[str], previous: asyncio.Task[None] | None) -> None:
+    async def _check_updates(self) -> None:
+        try:
+            async with self._release_session() as session:
+                for emulator in [e for e in self.emulators.values() if e.version]:
+                    try:
+                        listed = await emulator.versions(session)
+                    except Exception as e:
+                        self.log.warning("checking %s for updates failed: %s", emulator.id, e)
+                        continue
+                    self._updates[emulator.id] = update_for(listed, emulator.version, emulator.version_name)
+            self._updates_checked = time.time()
+        finally:
+            self._update_check = None
+            self._changed()
+
+    def _queue(self, waiting: list[str], doing: str, work: Callable[[str], Awaitable[Any]]) -> dict[str, Any]:
+        for emulator_id in waiting:
+            self._emulator_busy[emulator_id] = doing
+            self._emulator_error.pop(emulator_id, None)
+        if waiting:
+            previous = self._install_all
+            self._install_all = asyncio.create_task(self._run_queued(waiting, doing, work, previous))
+        self._changed()
+        return self.state()
+
+    async def _run_queued(self, waiting: list[str], doing: str, work: Callable[[str], Awaitable[Any]],
+                          previous: asyncio.Task[None] | None) -> None:
         try:
             if previous:
                 await asyncio.gather(previous, return_exceptions=True)
             for emulator_id in waiting:
                 self._emulator_busy.pop(emulator_id, None)
-                await self.emulator_install(emulator_id)
+                await work(emulator_id)
         finally:
             for emulator_id in waiting:
-                if self._emulator_busy.get(emulator_id) == "queued":
+                if self._emulator_busy.get(emulator_id) == doing:
                     self._emulator_busy.pop(emulator_id, None)
 
     async def emulator_uninstall(self, emulator_id: str) -> dict[str, Any]:
         async def work(emulator: emulators.Emulator) -> None:
             emulator.uninstall()
+            self._updates.pop(emulator.id, None)
         return await self._emulator_task(emulator_id, "uninstalling", work)
 
     async def emulator_reset(self, emulator_id: str) -> dict[str, Any]:

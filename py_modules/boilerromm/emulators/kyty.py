@@ -61,9 +61,8 @@ class Kyty(Emulator):
 
     # Build
     async def install(self, session: Session, tag: str = "") -> str:
-        release = await releases.find(session, self.source, tag)
         archive = os.path.join(self.cache_dir, "kyty.tar.gz")
-        await releases.download(session, release, archive)
+        release = await releases.fetch(session, self.source, tag, archive)
         try:
             await asyncio.to_thread(self._unpack, archive)
         finally:
