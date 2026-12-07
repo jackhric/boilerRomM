@@ -3,6 +3,8 @@ import { applyFilters, Filters, filtersActive, forYouRow, NO_FILTERS, rotate, so
 import { formatAgo, formatDate, formatHours, formatSize, percent, scoreWord } from "../../src/domain/format";
 import { ACTION_LABELS, actionKind, canRemove, statusText } from "../../src/domain/status";
 import { describeProblem } from "../../src/domain/problem";
+import { playBlock } from "../../src/domain/bios";
+import type { EmulatorInfo } from "../../src/api";
 import { game, rated } from "./fixtures";
 
 describe("status", () => {
@@ -173,5 +175,18 @@ describe("describeProblem", () => {
 
   it("does not mistake a number inside a longer one for a status", () => {
     expect(kind("failed after 4031 bytes")).toBe("other");
+  });
+});
+
+describe("bios", () => {
+  const emu = (over: Partial<EmulatorInfo>) =>
+    ({ id: "x", name: "X", platforms: ["ps2"], installed: true, requires: "a BIOS", files_optional: false, blocked_platforms: [], ...over }) as EmulatorInfo;
+
+  it("blocks a platform's games only while its installed emulator lacks the files", () => {
+    expect(playBlock([emu({ name: "PCSX2", blocked_platforms: ["ps2"] })], "ps2")?.text).toBe("PCSX2 needs a BIOS.");
+    expect(playBlock([emu({ name: "Lichii", platforms: ["switch"], requires: "keys", blocked_platforms: ["switch"] })], "switch")?.text).toBe("Lichii needs its required files.");
+    expect(playBlock([emu({ blocked_platforms: [] })], "ps2")).toBeUndefined();
+    expect(playBlock([emu({ installed: false, blocked_platforms: ["ps2"] })], "ps2")).toBeUndefined();
+    expect(playBlock([emu({ platforms: ["saturn", "segacd"], blocked_platforms: ["saturn"] })], "segacd")).toBeUndefined();
   });
 });

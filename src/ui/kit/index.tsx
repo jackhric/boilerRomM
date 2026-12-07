@@ -233,11 +233,13 @@ interface ActionButtonProps {
   autoFocus?: boolean;
   /** The store's blue button instead of the library's grey-then-green one. */
   blue?: boolean;
+  /** Shown but does nothing: Play for a game whose emulator is missing files. */
+  disabled?: boolean;
   style?: CSSProperties;
 }
 
 /** The primary action, shaped like the library's Play button: grey at rest, green with focus. */
-export function ActionButton({ game, progress, width = 210, autoFocus, blue, style }: ActionButtonProps) {
+export function ActionButton({ game, progress, width = 210, autoFocus, blue, disabled, style }: ActionButtonProps) {
   const { kind, label, act, pending } = useGameActions(game);
   const pct = progress ? Math.round(percent(progress)) : 0;
   return (
@@ -245,9 +247,10 @@ export function ActionButton({ game, progress, width = 210, autoFocus, blue, sty
       className={`ctk-action${blue ? " ctk-blue" : ""}`}
       noFocusRing
       {...(autoFocus ? { "data-autofocus": "" } : {})}
-      onActivate={() => !pending && act()}
-      onOKActionDescription={label}
-      style={{ minWidth: width, flex: "0 0 auto", justifyContent: "flex-start", paddingLeft: 24, opacity: pending ? 0.6 : 1, ...style }}
+      // Without onActivate it cannot take the focus, so the controller passes over it.
+      onActivate={disabled ? undefined : () => !pending && act()}
+      onOKActionDescription={disabled ? "" : label}
+      style={{ minWidth: width, flex: "0 0 auto", justifyContent: "flex-start", paddingLeft: 24, opacity: disabled ? 0.4 : pending ? 0.6 : 1, ...style }}
     >
       <span style={{ display: "flex", fontSize: 18 }}>{ACTION_ICONS[kind]}</span>
       <span>{kind === "stop" && progress?.status === "downloading" ? `Downloading ${pct}%` : label}</span>
@@ -273,10 +276,10 @@ export function MoreButton({ game, serverUrl }: { game: Game; serverUrl: string 
 
 /** A small secondary button in the store's style. */
 /** `ghost`: no fill until it has the focus. */
-export function Button({ children, label, onClick, style, ghost }: { children: ReactNode; label?: string; onClick: (el: HTMLDivElement | null) => void; style?: CSSProperties; ghost?: boolean }) {
+export function Button({ children, label, onClick, style, ghost, autoFocus }: { children: ReactNode; label?: string; onClick: (el: HTMLDivElement | null) => void; style?: CSSProperties; ghost?: boolean; autoFocus?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   return (
-    <Focusable ref={ref} className={ghost ? "ctk-button ctk-ghost" : "ctk-button"} noFocusRing onActivate={() => onClick(ref.current)} onOKActionDescription={label ?? "Select"} style={style}>
+    <Focusable ref={ref} className={ghost ? "ctk-button ctk-ghost" : "ctk-button"} noFocusRing {...(autoFocus ? { "data-autofocus": "" } : {})} onActivate={() => onClick(ref.current)} onOKActionDescription={label ?? "Select"} style={style}>
       {children}
     </Focusable>
   );

@@ -1,6 +1,9 @@
 // Connects the backend to Steam for as long as the plugin is loaded.
 import { downloadControl, getState, launchTarget, onProgress, onState, State } from "../api";
-import { ensureArt, ensureShortcut, GameInfoPanel, installSteam, launchIfRequested, publishDownloads, shrinkStoredArt, steamDiagnostics, steamProgress, syncSteam, toastOutcome } from "../steam";
+import { Navigation } from "@decky/ui";
+import { playBlock } from "../domain/bios";
+import { emulatorFilesRoute } from "../domain/routes";
+import { ensureArt, ensureShortcut, GameInfoPanel, installSteam, launchIfRequested, PlayBlock, publishDownloads, setPlayBlocks, shrinkStoredArt, steamDiagnostics, steamProgress, syncSteam, toastOutcome } from "../steam";
 import { download, removeFromDevice } from "./games";
 import { shortcutRepair } from "./shortcuts";
 
@@ -12,12 +15,26 @@ async function shrinkAll(s: State) {
   }
 }
 
+const setUp = (emulatorId: string, text: string): PlayBlock => ({ text, action: "Set up", run: () => Navigation.Navigate(emulatorFilesRoute(emulatorId)) });
+
+/** Our installed games that cannot start because their emulator is missing files, by appid. */
+function playBlocks(s: State): Map<number, PlayBlock> {
+  const out = new Map<number, PlayBlock>();
+  for (const i of s.installed ?? []) {
+    const slug = s.library.games.find((g) => g.rom_id === i.rom_id)?.slug;
+    const block = slug ? playBlock(s.emulators, slug) : undefined;
+    if (block) out.set(i.appid, setUp(block.emulator.id, block.text));
+  }
+  return out;
+}
+
 /**
  * `onState` sees each new state together with the one before it; `gameInfo` is what our games show in Steam's Game
  * Info tab. Returns what undoes everything.
  */
 export function start(onStateChange: (next: State, previous: State | undefined) => void, gameInfo: GameInfoPanel): () => void {
   let latest: State | undefined;
+  const demoBlocks = new Map<number, PlayBlock>();
   const stopSteam = installSteam({
     control: (action, appid, value) => downloadControl(action, appid, value),
     uninstall: (rom_id) => removeFromDevice(rom_id),
@@ -27,6 +44,7 @@ export function start(onStateChange: (next: State, previous: State | undefined) 
   const follow = (s: State) => {
     latest = s;
     syncSteam({ downloads: s.downloads.items, installs: s.installs ?? [], installed: s.installed ?? [] });
+    setPlayBlocks(new Map([...playBlocks(s), ...demoBlocks]));
     repair.check();
   };
   const offState = onState((s) => {
@@ -53,7 +71,13 @@ export function start(onStateChange: (next: State, previous: State | undefined) 
     .catch(() => {});
   // Test hook for the Decky Toolkit (cef_evaluate): the same calls the UI makes.
   // publish feeds the Downloads page a made-up list (e.g. a download held at 40%) until the next backend event.
-  (window as any).__boilerRomM = { download, remove: removeFromDevice, getState, publish: publishDownloads, steam: steamDiagnostics };
+  // blockPlay(appid) shows any shortcut's Play button as blocked (blockPlay() clears it), to see it without a real game.
+  const blockPlay = (appid?: number) => {
+    demoBlocks.clear();
+    if (appid) demoBlocks.set(appid, setUp("pcsx2", "PCSX2 needs a BIOS."));
+    setPlayBlocks(new Map([...(latest ? playBlocks(latest) : []), ...demoBlocks]));
+  };
+  (window as any).__boilerRomM = { download, remove: removeFromDevice, getState, publish: publishDownloads, steam: steamDiagnostics, blockPlay };
   return () => {
     delete (window as any).__boilerRomM;
     repair.stop();

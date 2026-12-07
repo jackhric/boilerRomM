@@ -8,6 +8,7 @@ import { OurDownload } from "./downloads/inject";
 import { GameInfoPanel, installGameInfo } from "./library/gameinfo";
 import { installLogoWarmup } from "./library/logos";
 import { installManageMenu } from "./library/menu";
+import { installPlayGuard, setPlayBlocks } from "./library/playguard";
 import { installInstalledFilesPage } from "./library/properties";
 import { installPlayButton, setDownloadProgress } from "./library/status";
 import { installUninstallRouting } from "./library/uninstall";
@@ -20,6 +21,8 @@ export { launchIfRequested, publishDownloads, toastOutcome } from "./downloads/b
 export type { TrackedGame } from "./core/games";
 export { gameInfoClasses, ShortcutPortrait, steamFeature } from "./library/gameinfo";
 export type { GameInfoPanel, SteamFeature, SteamFeatureKind } from "./library/gameinfo";
+export { setPlayBlocks } from "./library/playguard";
+export type { PlayBlock } from "./library/playguard";
 export { NativeTabRow, playTabSound } from "./native";
 export { SettingsSection, settingsPages, useTransparentHeader } from "./settings";
 export { addToCollection, clearDerivedArt, ensureShortcut, hasShortcut, removeShortcut, runShortcut, setCapsule, waitForOverview } from "./shortcuts";
@@ -45,11 +48,13 @@ export function installSteam(deps: SteamDeps): Undo {
     installManageMenu(),
     installInstalledFilesPage(),
     installGameInfo(deps.gameInfo),
+    installPlayGuard(),
     installLogoWarmup(),
   ];
   return () => {
     for (const u of undos.reverse()) u();
     setGames([], []);
+    setPlayBlocks(new Map());
     restoreAll();
   };
 }

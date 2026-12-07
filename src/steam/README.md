@@ -32,6 +32,7 @@ Everything boilerRomM does to Steam itself lives in this folder. The rest of the
 | `installed-files-page` | `library/properties.tsx` | the `/app/:appid/properties` route's page list | installed games |
 | `game-info` | `library/gameinfo.tsx` | `render` of the Game Info panel's class, on its prototype | tracked games |
 | `play-button` | `library/status.ts` | `display_status` and `status_percentage` of our overviews | tracked games not installed |
+| `play-guard` | `library/playguard.tsx` | `render` of the forwardRef around the Play button's class | shortcuts; drawn differently only for games the app marks blocked |
 | `storage-rows` | `storage/rows.ts` | result of `SteamClient.InstallFolder.GetInstallFolders` | installed games |
 | `installed-details` | `storage/details.ts` | callback given to `SteamClient.Apps.RegisterForAppDetails` | tracked games |
 

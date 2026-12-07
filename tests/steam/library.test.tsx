@@ -7,6 +7,7 @@ import { API_METHODS } from "../../src/steam/downloads/internals";
 import { withUninstall } from "../../src/steam/library/menu";
 import { installGameInfo } from "../../src/steam/library/gameinfo";
 import { installLogoWarmup, warmLogos } from "../../src/steam/library/logos";
+import { installPlayGuard } from "../../src/steam/library/playguard";
 import { installInstalledFilesPage, withInstalledFiles } from "../../src/steam/library/properties";
 import { applyStatus, DOWNLOAD_PAUSED, DOWNLOADING, installPlayButton, READY_TO_LAUNCH, setDownloadProgress, wantedStatus } from "../../src/steam/library/status";
 import { installUninstallRouting, splitUninstall } from "../../src/steam/library/uninstall";
@@ -270,5 +271,38 @@ describe("logo warm-up", () => {
     undo();
     setGames([tracked({ appid: OURS })], []);
     expect(GetCustomLogoPosition).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("play guard", () => {
+  const button = () => ({
+    $$typeof: Symbol.for("react.forward_ref"),
+    render: function (props: any, ref: unknown) {
+      return createElement("div", { navigator: 1, instance: 2, ref }, `Steam's button for ${props.overview.appid}`);
+    },
+  });
+
+  it("leaves a Steam app's button to Steam and undo gives Steam's render back", () => {
+    const wrapper = button();
+    const original = wrapper.render;
+    Object.assign(globalThis, { __steamExports: [wrapper] });
+    const undo = installPlayGuard();
+    expect(wrapper.render({ overview: { appid: STEAM_APP } }, null)).toEqual(original({ overview: { appid: STEAM_APP } }, null));
+    undo();
+    expect(wrapper.render).toBe(original);
+  });
+
+  it("puts a shortcut's button behind the gate, which is handed Steam's own render", () => {
+    const wrapper = button();
+    const original = wrapper.render;
+    Object.assign(globalThis, { __steamExports: [wrapper] });
+    const undo = installPlayGuard();
+    for (const appid of [OURS, OTHER_SHORTCUT]) {
+      const out: any = wrapper.render({ overview: { appid } }, "ref");
+      expect(out.props.original).toBe(original);
+      expect(out.props.props.overview.appid).toBe(appid);
+      expect(out.props.fwdRef).toBe("ref");
+    }
+    undo();
   });
 });

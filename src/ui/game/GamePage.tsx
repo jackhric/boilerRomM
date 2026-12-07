@@ -1,12 +1,15 @@
-import { Focusable, NavEntryPositionPreferences } from "@decky/ui";
+import { Focusable, NavEntryPositionPreferences, Navigation } from "@decky/ui";
+import { FaExclamationTriangle } from "react-icons/fa";
 import { CSSProperties, ReactNode, useCallback, useRef, useState, useEffect } from "react";
-import { ActionButton, C, InfoBox, InfoRow, MediaSlides, MoreButton, Page, PageBackdrop, Shelf, Summary, TagChip, TileFocus, WideArt, WideCapsule } from "../kit";
+import { ActionButton, Button, C, InfoBox, InfoRow, MediaSlides, MoreButton, Page, PageBackdrop, Shelf, Summary, TagChip, TileFocus, WideArt, WideCapsule } from "../kit";
 import { openBrowse } from "../store/browse";
 import { GameProps } from "../pages";
 import { Heading, noop, PAGE_BG, SV_CSS } from "../store/styles";
 import { tagsOf } from "../../domain/catalog";
 import { formatDate, formatHours, formatSize, scoreWord } from "../../domain/format";
-import { statusText } from "../../domain/status";
+import { filesTitle, playBlock } from "../../domain/bios";
+import { emulatorFilesRoute } from "../../domain/routes";
+import { actionKind, statusText } from "../../domain/status";
 import { cardSelector, holdPageTop, useReturnFocus } from "../kit/focus";
 import { useVideo } from "../kit/video";
 import { openGamePage } from "../store/hooks";
@@ -34,8 +37,10 @@ function Feature({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function StoreGame({ data }: GameProps) {
+export function StoreGame({ state, data }: GameProps) {
   const { game, details, settled, progress, more, shots, backdrop, serverUrl } = data;
+  const block = playBlock(state.emulators, game.slug);
+  const blocked = !!block && actionKind(game) === "play";
   const root = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
   // Anything focused in the head of the page (the button row, a picture) brings the whole head back into view.
@@ -69,6 +74,7 @@ export function StoreGame({ data }: GameProps) {
   boxes.push(
     <InfoBox key="device" title="On this Device" style={BOX_BG}>
       <InfoRow label="Status">{game.status === "available" ? "Not downloaded" : statusText(game, p)}</InfoRow>
+      {block && <InfoRow label={filesTitle(block.emulator)}>Missing</InfoRow>}
       <InfoRow label="Size">{`${formatSize(game.size_bytes)}${game.multi ? " · several files" : ""}`}</InfoRow>
       <InfoRow label="File">{details?.fs_name}</InfoRow>
     </InfoBox>,
@@ -123,9 +129,19 @@ export function StoreGame({ data }: GameProps) {
                 <div style={{ fontSize: 22, fontWeight: 700, lineHeight: "29px", color: C.title }}>{game.name}</div>
                 {!settled && <div style={{ height: 120 }} />}
                 {summary && <div style={{ fontSize: 15, lineHeight: "20px", color: C.body, height: 120, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 6, WebkitBoxOrient: "vertical" }}>{summary}</div>}
-                <Focusable flow-children="row" style={{ display: "flex", gap: 8, marginTop: "auto" }}>
-                  <ActionButton game={game} progress={p} blue autoFocus style={{ flex: 1, minWidth: 0 }} />
-                  <MoreButton game={game} serverUrl={serverUrl} />
+                {/* A column of its own, so up and down move between the notice and the buttons. */}
+                <Focusable flow-children="column" style={{ display: "flex", flexDirection: "column", marginTop: "auto" }}>
+                  {block && (
+                    <Focusable flow-children="row" style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, padding: "6px 6px 6px 10px", background: "rgba(0, 0, 0, 0.25)" }}>
+                      <FaExclamationTriangle size={14} color={C.warning} style={{ flex: "0 0 auto" }} />
+                      <span style={{ flex: 1, fontSize: 14, color: C.storeText }}>{block.text}</span>
+                      <Button label="Set up" autoFocus={blocked} onClick={() => Navigation.Navigate(emulatorFilesRoute(block.emulator.id))}>Set up</Button>
+                    </Focusable>
+                  )}
+                  <Focusable flow-children="row" style={{ display: "flex", gap: 8 }}>
+                    <ActionButton game={game} progress={p} blue autoFocus={!blocked} disabled={blocked} style={{ flex: 1, minWidth: 0 }} />
+                    <MoreButton game={game} serverUrl={serverUrl} />
+                  </Focusable>
                 </Focusable>
               </div>
             </div>
