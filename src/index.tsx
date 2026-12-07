@@ -2,11 +2,12 @@ import { ButtonItem, DialogButton, Navigation, PanelSection, PanelSectionRow, Sp
 import { definePlugin, routerHook } from "@decky/api";
 import { FaCog, FaDrumstickBite } from "react-icons/fa";
 import { start } from "./app/start";
-import { CONSOLE_ROUTE, GAME_ROUTE, GITHUB_SIGNIN_ROUTE, SETTINGS_ROUTE, SETUP_ROUTE, STORE_ROUTE } from "./domain/routes";
+import { CONSOLE_ROUTE, GAME_ROUTE, EMULATOR_FILES_ROUTE, GITHUB_SIGNIN_ROUTE, SETTINGS_ROUTE, SETUP_ROUTE, STORE_ROUTE } from "./domain/routes";
 import { useBackendState } from "./state";
 import { ConsolePage, GamePage, StorePage } from "./ui/routes";
 import { SettingsPage } from "./ui/settings/SettingsPage";
 import { GitHubSigninPage } from "./ui/settings/GitHubSignin";
+import { EmulatorFilesPage } from "./ui/settings/EmulatorFiles";
 import { SetupPage } from "./ui/setup/SetupPage";
 import { Wordmark } from "./ui/kit/wordmark";
 
@@ -61,6 +62,7 @@ export default definePlugin(() => {
   routerHook.addRoute(SETTINGS_ROUTE, SettingsPage, { exact: true });
   routerHook.addRoute(SETUP_ROUTE, SetupPage, { exact: true });
   routerHook.addRoute(GITHUB_SIGNIN_ROUTE, GitHubSigninPage, { exact: true });
+  routerHook.addRoute(EMULATOR_FILES_ROUTE, EmulatorFilesPage, { exact: true });
   const stop = start((next, previous) => {
     // Signed in through Steam's browser: leave the SteamGridDB page for where the sign-in was started from.
     if (previous?.sgdb.signin?.active && !previous.sgdb.configured && next.sgdb.configured) {
@@ -94,6 +96,7 @@ export default definePlugin(() => {
       routerHook.removeRoute(SETTINGS_ROUTE);
       routerHook.removeRoute(SETUP_ROUTE);
       routerHook.removeRoute(GITHUB_SIGNIN_ROUTE);
+      routerHook.removeRoute(EMULATOR_FILES_ROUTE);
     },
   };
 });

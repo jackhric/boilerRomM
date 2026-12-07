@@ -91,6 +91,7 @@ class ShadPs4(Emulator):
     system = "PlayStation 4"
     platforms = ("ps4",)
     requires = "PS4 system modules"
+    requirement_label = "System modules"
     source = Source("shadps4-emu/shadPS4", r"^shadps4-linux-sdl-.*\.zip$", TAG)
 
     def __init__(self, layout: Layout) -> None:

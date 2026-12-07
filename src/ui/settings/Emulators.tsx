@@ -1,19 +1,25 @@
-import { ConfirmModal, Dropdown, Menu, MenuItem, MenuSeparator, Navigation, showContextMenu, showModal } from "@decky/ui";
+import { ConfirmModal, Dropdown, Menu, MenuItem, Navigation, showContextMenu, showModal } from "@decky/ui";
 import { SettingsSection } from "../../steam";
 import { useEffect, useRef, useState } from "react";
 import { FaDownload, FaGithub, FaSyncAlt } from "react-icons/fa";
-import { checkEmulatorUpdates, EmulatorInfo, EmulatorVersion, emulatorVersions, installEmulator, resetEmulator, State, uninstallEmulator, updateAllEmulators } from "../../api";
+import { BiosFile, checkEmulatorUpdates, EmulatorInfo, EmulatorVersion, emulatorVersions, installEmulator, resetEmulator, State, uninstallEmulator, updateAllEmulators } from "../../api";
 import { GITHUB_SIGNIN_ROUTE } from "../../domain/routes";
 import { emulatorLogo } from "../emulatorLogos";
+import { biosLine, biosMenuItems, MenuLabel, useBiosFiles } from "./Bios";
 import { run } from "./common";
 import { BarButton, RowButton, RowControls, RowFill, RowMoreButton, SettingsBody, SettingsRow, StatusBar } from "../kit/settings";
 
 const BUSY_TEXT: Record<Exclude<EmulatorInfo["busy"], "">, string> = { queued: "Waiting to install…", update_queued: "Waiting to update…", checking: "Checking for updates…", installing: "Installing…", removing: "Removing firmware…", firmware: "Installing automatically detected firmware. This may take a few minutes…", uninstalling: "Uninstalling…", resetting: "Resetting…", fetching: "Getting BIOS…" };
 
 /** The line under the name: what it emulates, then where it stands. */
-function subtitle(e: EmulatorInfo): string {
-  const state = e.busy ? BUSY_TEXT[e.busy] : !e.installed ? "Not installed" : e.firmware ? e.version_name : `${e.version_name}  ·  needs ${e.requires}`;
-  return [e.system, state].filter(Boolean).join("  ·  ");
+function subtitle(e: EmulatorInfo) {
+  const state = e.busy ? BUSY_TEXT[e.busy] : !e.installed ? "Not installed" : e.version_name;
+  return (
+    <>
+      <div>{[e.system, state].filter(Boolean).join("  ·  ")}</div>
+      {!e.busy && biosLine(e)}
+    </>
+  );
 }
 
 function confirmReset(e: EmulatorInfo) {
@@ -50,13 +56,14 @@ function useVersions(e: EmulatorInfo) {
 }
 
 /** Everything but choosing and installing a build; new per-emulator settings go here. */
-function showMore(e: EmulatorInfo, target: HTMLElement) {
+function showMore(e: EmulatorInfo, files: BiosFile[], rescan: () => void, target: HTMLElement) {
   showContextMenu(
     <Menu label={e.name}>
+      <MenuLabel icon={emulatorLogo(e.id)}>Emulator</MenuLabel>
       <MenuItem disabled={!e.configured} onSelected={() => confirmReset(e)}>Reset</MenuItem>
       <MenuItem onSelected={run(() => installEmulator(e.id, e.version))}>Reinstall</MenuItem>
-      <MenuSeparator />
       <MenuItem tone="destructive" onSelected={run(() => uninstallEmulator(e.id))}>Uninstall</MenuItem>
+      {biosMenuItems(e, files, rescan)}
     </Menu>,
     target,
   );
@@ -74,7 +81,7 @@ async function chooseInstall(e: EmulatorInfo, target: HTMLElement) {
   );
 }
 
-function Actions({ e }: { e: EmulatorInfo }) {
+function Actions({ e, files, rescan }: { e: EmulatorInfo; files: BiosFile[]; rescan: () => void }) {
   const { versions, error, load } = useVersions(e);
   const busy = !!e.busy;
   const options = [
@@ -102,7 +109,7 @@ function Actions({ e }: { e: EmulatorInfo }) {
           onChange={(o) => o.data && o.data !== e.version && run(() => installEmulator(e.id, o.data))()}
         />
       </RowFill>
-      <RowMoreButton label={`More for ${e.name}`} disabled={busy} onClick={(target) => showMore(e, target)} />
+      <RowMoreButton label={`More for ${e.name}`} disabled={busy} onClick={(target) => showMore(e, files, rescan, target)} />
     </RowControls>
   );
 }
@@ -133,13 +140,14 @@ function StatusStrip({ state }: { state: State }) {
 }
 
 export function Emulators({ state }: { state: State }) {
+  const [files, rescan] = useBiosFiles(state);
   return (
     <SettingsBody>
       <StatusStrip state={state} />
       <SettingsSection title="Emulators">
         {state.emulators.map((e) => (
           <SettingsRow key={e.id} logo={emulatorLogo(e.id)} dimmed={!e.installed} title={e.name} subtitle={subtitle(e)} error={e.error}>
-            <Actions e={e} />
+            <Actions e={e} files={files[e.id] ?? []} rescan={rescan} />
           </SettingsRow>
         ))}
       </SettingsSection>

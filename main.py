@@ -109,6 +109,12 @@ class Plugin:
     async def bios_available(self) -> dict[str, Any]:
         return await self.app.bios_available()
 
+    async def emulator_bios_files(self, emulator_id: str) -> dict[str, Any]:
+        return await self.app.emulator_bios_files(emulator_id)
+
+    async def emulator_bios_remove_file(self, emulator_id: str, platform: str, names: list[str]) -> dict[str, Any]:
+        return await self.app.emulator_bios_remove_file(emulator_id, platform, names)
+
     async def emulator_bios_install(self, emulator_id: str, firmware_ids: list[int] | None = None) -> dict[str, Any]:
         return await self.app.emulator_bios_install(emulator_id, firmware_ids)
 

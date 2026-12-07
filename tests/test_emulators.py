@@ -173,7 +173,7 @@ async def test_ready_needs_the_build_and_one_known_bios(pcsx2, monkeypatch):
     assert pcsx2.status() == {"id": "pcsx2", "name": "PCSX2", "system": "PlayStation 2", "platforms": ["ps2"], "installed": False, "version": "", "version_name": "",
                               "firmware": False, "requires": "a BIOS", "ready": False, "configured": False,
                               "bios": [{"platform": "ps2", "folder": pcsx2.layout.bios("ps2"), "found": [], "ready": False, "expects": "scph39001.bin, ps2-0230a-20080220.bin, …"}],
-                              "firmware_installed": False, "year": 2000, "accepts": ".bin", "firmware_set": False, "firmware_label": ""}
+                              "firmware_installed": False, "year": 2000, "accepts": ".bin", "firmware_set": False, "firmware_label": "", "files_optional": False, "blocked_platforms": ["ps2"]}
     bios_file(pcsx2.layout.bios("ps2"), b"not a bios")
     assert not pcsx2.firmware_ready()
     bios_file(pcsx2.layout.bios("ps2"), content)
@@ -240,7 +240,7 @@ async def test_the_app_installs_uninstalls_and_resets_an_emulator_and_reports_fa
     assert pcsx2_of(app.state()) == {"id": "pcsx2", "name": "PCSX2", "system": "PlayStation 2", "platforms": ["ps2"], "installed": False, "version": "", "version_name": "",
                                            "firmware": False, "requires": "a BIOS", "ready": False, "configured": False,
                                      "bios": [{"platform": "ps2", "folder": app.emulators["pcsx2"].layout.bios("ps2"), "found": [], "ready": False, "expects": "scph39001.bin, ps2-0230a-20080220.bin, …"}],
-                                     "firmware_installed": False, "year": 2000, "accepts": ".bin", "firmware_set": False, "firmware_label": "",
+                                     "firmware_installed": False, "year": 2000, "accepts": ".bin", "firmware_set": False, "firmware_label": "", "files_optional": False, "blocked_platforms": ["ps2"],
                                      "busy": "", "error": "", "progress": None, "update": ""}
 
     failed = pcsx2_of(await app.emulator_install("pcsx2"))

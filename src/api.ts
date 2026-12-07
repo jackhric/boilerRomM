@@ -177,6 +177,10 @@ export interface EmulatorInfo {
   accepts: string;
   /** It takes a set of files, not one. */
   firmware_set: boolean;
+  /** It runs without the files; some games need them. */
+  files_optional: boolean;
+  /** Platforms whose games cannot start until the user supplies files. */
+  blocked_platforms: string[];
   year: number;
   busy: "" | "queued" | "update_queued" | "checking" | "installing" | "firmware" | "uninstalling" | "resetting" | "fetching" | "removing";
   error: string;
@@ -285,12 +289,28 @@ export const resetEmulator = callable<[id: string], State>("emulator_reset");
 /** Downloads the firmware RomM holds for the emulator's platforms; only files the emulator recognises are kept. */
 /** Looks at the BIOS folders again and sends the state. */
 /** A firmware file on the RomM server that an emulator could install. */
-export interface BiosFile { id: number; name: string; size: number; platform: string; recommended: boolean }
+export interface BiosFile { id: number; name: string; size: number; platform: string; recommended: boolean; installed: boolean }
 /** By emulator id; an emulator with no compatible file on the server has an empty list. */
 export const biosAvailable = callable<[], Record<string, BiosFile[]>>("bios_available");
 /** No ids: the recommended file, or the whole set for an emulator that takes one. */
 export const installBios = callable<[id: string, firmware_ids: number[]], State>("emulator_bios_install");
 export const uninstallBios = callable<[id: string], State>("emulator_bios_uninstall");
+/** A file on RomM that covers one of an emulator's needs. */
+export interface BiosOption { id: number; name: string; size: number; recommended: boolean; installed: boolean }
+/** One thing an emulator needs from the user, with the files on the device and on RomM that cover it. */
+export interface BiosRow {
+  label: string;
+  platform: string;
+  /** The files it is usually supplied as. */
+  files: string;
+  found: string;
+  ready: boolean;
+  optional: boolean;
+  device: { name: string; size: number }[];
+  options: BiosOption[];
+}
+export const biosFiles = callable<[id: string], { rows: BiosRow[]; error: string }>("emulator_bios_files");
+export const removeBiosFile = callable<[id: string, platform: string, names: string[]], State>("emulator_bios_remove_file");
 export const setRomsDir = callable<[path: string], State>("set_roms_dir");
 
 const STATE_EVENT = "boilerromm_state";

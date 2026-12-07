@@ -71,7 +71,7 @@ Open Quick Access and choose **boilerRomM**. A full-screen setup opens the first
 
 Then open the store, pick a game and press **Download**.
 
-Settings has pages for Emulators, Server, BIOS Files, Storage and About.
+Settings has pages for Emulators, Connections, Storage and About.
 
 ## Development
 

@@ -81,10 +81,10 @@ export function RowControls({ swapKey, children }: { swapKey?: unknown; children
 
 type ButtonProps = { disabled?: boolean; onClick(target: HTMLElement): void };
 
-/** A button that fills the control column, or shares it with what is beside it. */
-export function RowButton({ icon, children, disabled, onClick }: ButtonProps & { icon?: ReactNode; children: ReactNode }) {
+/** A button that fills the control column, or shares it with what is beside it; `danger` for one that deletes. */
+export function RowButton({ icon, children, disabled, danger, onClick }: ButtonProps & { icon?: ReactNode; children: ReactNode; danger?: boolean }) {
   return (
-    <DialogButton style={wide} disabled={disabled} onClick={(ev: MouseEvent) => onClick(ev.currentTarget as HTMLElement)}>
+    <DialogButton style={danger ? { ...wide, color: ERROR } : wide} disabled={disabled} onClick={(ev: MouseEvent) => onClick(ev.currentTarget as HTMLElement)}>
       {icon}{children}
     </DialogButton>
   );

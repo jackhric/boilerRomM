@@ -352,7 +352,7 @@ function MissingFirmware({ state, next }: { state: State; next(): void }) {
         <SetupButton primary onClick={next}>Continue</SetupButton>
       </div>
       <div style={{ ...T.body, marginTop: 10, maxWidth: 1000 }}>
-        Not found on your RomM server. Add them there, then install them in Settings, under BIOS Files.
+        Not found on your RomM server. Add them there, then install them from the emulator's menu in Settings, under Emulators.
       </div>
       <div style={{ display: "grid", gap: 2, gridAutoRows: "max-content", marginTop: 22, overflowY: "auto", scrollbarWidth: "none", minHeight: 0 }}>
         {missing.map((e) => {

@@ -83,6 +83,7 @@ class Rpcs3(Emulator):
     system = "PlayStation 3"
     platforms = ("ps3",)
     requires = "PS3 firmware"
+    requirement_label = "Firmware"
     # Each build is its own release, tagged with the commit, and the list does not come newest first: only the
     # latest can be offered, and it is known by the release's title ("0.0.43-20623").
     recent_versions = 0

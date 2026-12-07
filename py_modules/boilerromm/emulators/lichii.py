@@ -129,6 +129,20 @@ class Lichii(Emulator):
     def expected_files(self, platform: str) -> str:
         return f"{KEYS}, {TITLE_KEYS}"
 
+    def requirements(self) -> list[dict[str, Any]]:
+        found = {f.name for f in self.firmware_found()}
+        return [{"label": "Product keys", "platform": "switch", "names": [KEYS], "files": KEYS, "found": KEYS if KEYS in found else "", "ready": KEYS in found, "optional": False},
+                {"label": "Title keys", "platform": "switch", "names": [TITLE_KEYS], "files": TITLE_KEYS, "found": TITLE_KEYS if TITLE_KEYS in found else "", "ready": TITLE_KEYS in found, "optional": True}]
+
+    def remove_device_file(self, platform: str, name: str) -> None:
+        if name not in (KEYS, TITLE_KEYS):
+            return
+        for folder in (os.path.dirname(self.keys), self.keys_dir):
+            try:
+                os.unlink(os.path.join(folder, name))
+            except OSError:
+                pass
+
     def add_firmware(self, path: str) -> Firmware | None:
         name = KEYS if is_keys_file(path) else TITLE_KEYS if is_title_keys_file(path) else ""
         if not name:

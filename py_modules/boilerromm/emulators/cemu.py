@@ -72,9 +72,15 @@ class Cemu(Emulator):
     system = "Wii U"
     platforms = ("wiiu",)
     requires = "a keys.txt for WUD and WUX disc images"
+    requirement_label = "Disc keys"
+    files_optional = True
 
     def expected_files(self, platform: str) -> str:
         return KEYS
+
+    def remove_device_file(self, platform: str, name: str) -> None:
+        if name == KEYS:
+            self.remove_firmware()
 
     def compatible(self, entry: dict[str, Any]) -> bool:
         return str(entry.get("file_name", "")).lower() == KEYS

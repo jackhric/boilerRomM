@@ -147,7 +147,7 @@ async def test_a_game_whose_emulator_lacks_firmware_gets_it_from_romm_before_it_
     _installed(rpcs3)
     assert "needs" in app.launch_target(5)["blocked"]
 
-    assert (await app.play_target(5))["blocked"] == "RPCS3 could not install its firmware. Try again in Settings, under BIOS Files."
+    assert (await app.play_target(5))["blocked"] == "RPCS3 could not install its firmware. Try again from its menu in Settings, under Emulators."
     assert os.listdir(rpcs3.layout.bios("ps3")) == ["PS3UPDAT.PUP"]
 
     async def run(*args, timeout):
@@ -165,7 +165,7 @@ async def test_a_game_stays_blocked_with_the_reason_when_romm_has_no_firmware(ap
     app.library.games[6] = _game(6, "vectrex9", "Odd")
     _installed(app.emulators["pcsx2"])
     target = await app.play_target(5)
-    assert target["blocked"] == "PCSX2 needs a BIOS, and RomM did not have one. Add it in Settings, under BIOS Files."
+    assert target["blocked"] == "PCSX2 needs a BIOS, and RomM did not have one. Upload it to RomM, then install it from its menu in Settings, under Emulators."
     assert app.state()["emulators"][1]["error"] == ""
     assert app.launch_target(6)["blocked"] == "boilerRomM has no emulator for Odd."
 
@@ -244,3 +244,32 @@ async def test_pcsx2_installs_one_bios_names_it_in_its_settings_and_can_remove_i
 
 def test_emulators_are_listed_oldest_system_first(app):
     assert list(app.emulators) == ["retroarch", "pcsx2", "dolphin", "xenia", "rpcs3", "cemu", "shadps4", "lichii", "kyty"]
+
+
+async def test_the_files_page_gives_each_need_its_files_on_the_device_and_on_romm(app):
+    import hashlib
+
+    from boilerromm.emulators import Firmware
+
+    images = {name: name.encode() for name in ("ps2-0100j-20000117.bin", "ps2-0230a-20080220.bin")}
+    md5 = {name: hashlib.md5(data).hexdigest() for name, data in images.items()}
+    pcsx2 = app.emulators["pcsx2"]
+    pcsx2.firmware = tuple(Firmware("ps2", name, md5[name]) for name in images)
+    app.client = FakeRomm({name: (9, data) for name, data in images.items()}, md5=md5)
+
+    [row] = (await app.emulator_bios_files("pcsx2"))["rows"]
+    assert row["label"] == "BIOS" and not row["ready"] and row["device"] == []
+    assert [(o["name"], o["recommended"]) for o in row["options"]] == [("ps2-0230a-20080220.bin", True), ("ps2-0100j-20000117.bin", False)]
+
+    await app.emulator_bios_install("pcsx2", [row["options"][0]["id"]])
+    [row] = (await app.emulator_bios_files("pcsx2"))["rows"]
+    assert row["ready"] and [f["name"] for f in row["device"]] == ["ps2-0230a-20080220.bin"]
+    assert [o["installed"] for o in row["options"]] == [True, False]
+
+    await app.emulator_bios_remove_file("pcsx2", "ps2", ["ps2-0230a-20080220.bin"])
+    [row] = (await app.emulator_bios_files("pcsx2"))["rows"]
+    assert not row["ready"] and row["device"] == []
+
+    app.settings.token = ""
+    result = await app.emulator_bios_files("pcsx2")
+    assert result["error"] and result["rows"][0]["options"] == []

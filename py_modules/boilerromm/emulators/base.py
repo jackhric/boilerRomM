@@ -40,6 +40,9 @@ class Firmware:
     md5: str
 
 
+PLATFORM_NAMES = {"saturn": "Saturn", "segacd": "Sega CD", "3do": "3DO"}
+
+
 @dataclass(frozen=True)
 class Command:
     """What a Steam shortcut runs to start a game."""
@@ -91,6 +94,8 @@ class Emulator:
     source: releases.Source
     firmware: tuple[Firmware, ...] = ()
     requires = "a BIOS"               # what the user must supply, as it reads after "needs"
+    files_optional = False            # runs without them; some games need them
+    requirement_label = "BIOS"        # what the files are, on the emulator's files page
     year = 0                          # when its oldest system came out: emulators are listed and installed in this order
     accepts = ".bin"                  # the kind of firmware file it takes, as shown to the user
     firmware_set = False              # it takes a set of files, not one
@@ -230,6 +235,46 @@ class Emulator:
                  "expects": self.expected_files(p)}
                 for p in self.bios_platforms()]
 
+    def blocked_platforms(self) -> list[str]:
+        """The platforms whose games cannot start until the user supplies files."""
+        return [p for p in self.bios_platforms() if not self.platform_ready(p) or not self.firmware_installed]
+
+    def requirements(self) -> list[dict[str, Any]]:
+        """What the emulator needs, one entry per thing the user supplies: {label, platform, names, files, found, ready,
+        optional}. `names` lists the files that cover it; none means any of its platform's."""
+        found = self.firmware_found()
+        several = len(self.bios_platforms()) > 1
+        return [{"label": PLATFORM_NAMES.get(p, p) if several else self.requirement_label, "platform": p, "names": [], "files": self.expected_files(p),
+                 "found": ", ".join(dict.fromkeys(f.name for f in found if f.platform == p)), "ready": self.platform_ready(p),
+                 "optional": self.files_optional} for p in self.bios_platforms()]
+
+    def device_files(self) -> list[dict[str, Any]]:
+        """The firmware files on the device, by their own names: {platform, name, size, path, firmware}. Recognised by
+        name or, where the emulator knows checksums, by content; `firmware` is the name of the file it was taken for."""
+        found = {(f.platform, f.name) for f in self.firmware_found()} | {(f.platform, f.name) for f in self.firmware}
+        out = []
+        for platform in self.bios_platforms():
+            known = {f.md5: f.name for f in self.firmware if f.platform == platform and f.md5}
+            folder = self.layout.bios(platform)
+            try:
+                names = sorted(os.listdir(folder))
+            except OSError:
+                continue
+            for name in names:
+                path = os.path.join(folder, name)
+                if not os.path.isfile(path):
+                    continue
+                firmware = name if (platform, name) in found else known.get(md5_of(path), "") if known else ""
+                if firmware:
+                    out.append({"platform": platform, "name": name, "size": os.path.getsize(path), "path": path, "firmware": firmware})
+        return out
+
+    def remove_device_file(self, platform: str, name: str) -> None:
+        """Deletes one of `device_files`; anything else is left alone."""
+        for f in self.device_files():
+            if f["platform"] == platform and f["name"] == name:
+                os.unlink(f["path"])
+
     def add_firmware(self, path: str) -> Firmware | None:
         """Copies a firmware file into place if it is one this emulator knows; None when it is not."""
         digest = md5_of(path)
@@ -300,4 +345,5 @@ class Emulator:
                 "version": version, "version_name": self.version_name, "firmware": firmware, "requires": self.requires, "ready": bool(version) and firmware,
                 "configured": os.path.isdir(self.config_dir) and bool(os.listdir(self.config_dir)), "bios": self.bios_status(),
                 "firmware_installed": self.firmware_installed, "year": self.year, "accepts": self.accepts,
-                "firmware_set": self.firmware_set, "firmware_label": self.firmware_label()}
+                "firmware_set": self.firmware_set, "firmware_label": self.firmware_label(), "files_optional": self.files_optional,
+                "blocked_platforms": self.blocked_platforms()}

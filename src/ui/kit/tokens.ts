@@ -20,6 +20,7 @@ export const C = {
   label: "rgba(255,255,255,.7)",
   blue: v("color-blue-8", "#1a9fff"),
   green: v("color-storegreen-7", "#59bf40"),
+  warning: "#e8b43a",
   lime: "#a1cd44",
   storePanel: "linear-gradient(rgb(27,56,87), rgba(65,98,135,.5))",
   storeRow: "rgba(103,193,245,.1)",

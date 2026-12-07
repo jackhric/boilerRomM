@@ -226,7 +226,9 @@ class EmulatorCommands(Core):
         return out
 
     async def bios_available(self) -> dict[str, Any]:
-        """The firmware files on the RomM server each emulator could install, for the BIOS page's menus."""
+        """The firmware files on the RomM server each emulator could install, for the emulators' menus. Also sends the
+        state again, so files added to the device by hand show up."""
+        self._changed()
         wanted = [e for e in self.emulators.values() if e.bios_platforms()]
         try:
             found = await self._romm_firmware(wanted)
@@ -237,8 +239,10 @@ class EmulatorCommands(Core):
         for emulator in wanted:
             usable = found[emulator.id][0]
             pick = emulator.recommended(usable)
+            here = {(f["platform"], f["name"].lower()) for f in emulator.device_files()}
             out[emulator.id] = [{"id": e["id"], "name": e["file_name"], "size": e.get("file_size_bytes") or 0, "platform": e["platform"],
-                                 "recommended": not emulator.firmware_set and pick is not None and e["id"] == pick["id"]} for e in usable]
+                                 "recommended": not emulator.firmware_set and pick is not None and e["id"] == pick["id"],
+                                 "installed": (e["platform"], str(e["file_name"]).lower()) in here} for e in usable]
             # The suggestion leads the menu; a long list of BIOS versions would otherwise bury it.
             out[emulator.id].sort(key=lambda f: not f["recommended"])
         return out
@@ -275,6 +279,44 @@ class EmulatorCommands(Core):
             emulator.prepare()
             await emulator.install_firmware()
         return await self._emulator_task(emulator_id, "fetching", work)
+
+    async def emulator_bios_files(self, emulator_id: str) -> dict[str, Any]:
+        """The emulator's files page: one row per thing it needs, with the files on the device and on RomM that cover it."""
+        emulator = self.emulators.get(emulator_id)
+        if not emulator:
+            return {"rows": [], "error": ""}
+        self._changed()
+        usable: list[dict[str, Any]] = []
+        error = ""
+        try:
+            usable = (await self._romm_firmware([emulator]))[emulator.id][0]
+        except Exception as e:
+            error = str(e) or "RomM could not be reached"
+        pick = None if emulator.firmware_set else emulator.recommended(usable)
+        by_md5 = {f.md5: f.name for f in emulator.firmware if f.md5}
+        device = emulator.device_files()
+        rows = []
+        for need in emulator.requirements():
+            names = {n.lower() for n in need["names"]}
+
+            def covers(platform: str, *candidates: str, need: dict[str, Any] = need, names: set[str] = names) -> bool:
+                return platform == need["platform"] and (not names or any(c.lower() in names for c in candidates if c))
+
+            here = [f for f in device if covers(f["platform"], f["name"], f["firmware"])]
+            have = {f["name"].lower() for f in here}
+            options = [{"id": e["id"], "name": e["file_name"], "size": e.get("file_size_bytes") or 0, "recommended": e is pick,
+                        "installed": str(e["file_name"]).lower() in have}
+                       for e in usable if covers(e["platform"], str(e["file_name"]), by_md5.get((e.get("md5_hash") or "").lower(), ""))]
+            options.sort(key=lambda o: not o["recommended"])
+            rows.append({**{k: need[k] for k in ("label", "platform", "files", "found", "ready", "optional")},
+                         "device": [{"name": f["name"], "size": f["size"]} for f in here], "options": options})
+        return {"rows": rows, "error": error}
+
+    async def emulator_bios_remove_file(self, emulator_id: str, platform: str, names: list[str]) -> dict[str, Any]:
+        async def work(emulator: emulators.Emulator) -> None:
+            for name in names:
+                emulator.remove_device_file(platform, name)
+        return await self._emulator_task(emulator_id, "removing", work)
 
     async def emulator_bios_uninstall(self, emulator_id: str) -> dict[str, Any]:
         async def work(emulator: emulators.Emulator) -> None:
@@ -360,9 +402,9 @@ class EmulatorCommands(Core):
         if not emulator.version:
             return f"{emulator.name} is not installed. Install it in Settings, under Emulators."
         if self._bios_missing(emulator, slug):
-            return f"{emulator.name} needs {emulator.requires}, and RomM did not have one. Add it in Settings, under BIOS Files."
+            return f"{emulator.name} needs {emulator.requires}, and RomM did not have one. Upload it to RomM, then install it from its menu in Settings, under Emulators."
         if slug in emulator.bios_platforms() and not emulator.firmware_installed:
-            return f"{emulator.name} could not install its firmware. Try again in Settings, under BIOS Files."
+            return f"{emulator.name} could not install its firmware. Try again from its menu in Settings, under Emulators."
         return ""
 
     async def play_target(self, rom_id: int) -> dict[str, Any]:
