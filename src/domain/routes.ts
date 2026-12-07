@@ -8,5 +8,6 @@ export const consoleRoute = (platform_id: number) => `/boilerromm/console/${plat
 export const SETTINGS_ROUTE = "/boilerromm/settings";
 export const SETUP_ROUTE = "/boilerromm/setup";
 export const GITHUB_SIGNIN_ROUTE = "/boilerromm/github";
+export const MANAGE_GAMES_ROUTE = "/boilerromm/games";
 export const EMULATOR_FILES_ROUTE = "/boilerromm/emulator/:id/files";
 export const emulatorFilesRoute = (id: string) => `/boilerromm/emulator/${id}/files`;

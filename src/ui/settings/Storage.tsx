@@ -1,66 +1,11 @@
-import { ButtonItem, Menu, MenuItem, showContextMenu, TextField } from "@decky/ui";
+import { ButtonItem, Navigation, TextField } from "@decky/ui";
 import { useEffect, useState } from "react";
-import { Game, Install, Progress, setRomsDir, State } from "../../api";
-import { download, removeFromDevice, stopDownload } from "../../app/games";
-import { formatSize, percent } from "../../domain/format";
+import { setRomsDir, State } from "../../api";
+import { formatSize } from "../../domain/format";
+import { MANAGE_GAMES_ROUTE } from "../../domain/routes";
 import { SettingsSection } from "../../steam";
-import { useProgress } from "../../state";
-import { RowButton, RowControls, RowMoreButton, SettingsBody, SettingsRow } from "../kit/settings";
-import { confirm, run } from "./common";
-
-const byName = (a: Install, b: Install) => a.name.localeCompare(b.name);
-
-function detail(i: Install, game: Game | undefined, p: Progress | undefined): string {
-  const total = i.bytes_total || game?.size_bytes || 0;
-  const size = total ? formatSize(total) : "";
-  let what = size;
-  if (i.state === "downloading" && p) {
-    what = `${Math.round(percent(p))}%  ·  ${formatSize(p.done_bytes)} of ${formatSize(p.total_bytes)}${p.bps ? `  ·  ${formatSize(p.bps)}/s` : ""}`;
-  } else if (i.state === "downloading") what = "Starting…";
-  else if (i.state === "queued") what = "Waiting…";
-  else if (i.state === "paused") what = `Paused  ·  ${formatSize(i.bytes_done)} of ${size}`;
-  else if (i.state === "incomplete") what = `${i.bytes_done ? `${formatSize(i.bytes_done)} of ${size}` : "Files missing"}`;
-  return [game?.platform, what].filter(Boolean).join("  ·  ");
-}
-
-function askRemove(i: Install) {
-  confirm(`Remove ${i.name}?`, "Its files and its Steam shortcut are deleted. The game stays on your RomM server.", "Remove", run(() => removeFromDevice(i.rom_id)));
-}
-
-function GameRow({ i, game, progress }: { i: Install; game: Game | undefined; progress: Progress | undefined }) {
-  const running = i.state === "queued" || i.state === "downloading";
-  const done = i.state === "installed";
-  const more = (target: HTMLElement) =>
-    showContextMenu(<Menu label={i.name}><MenuItem tone="destructive" onSelected={() => askRemove(i)}>Remove from this device</MenuItem></Menu>, target);
-  return (
-    <SettingsRow logo={game?.cover} title={i.name} subtitle={detail(i, game, progress)} error={i.state === "failed" ? i.error || "Download failed" : ""}>
-      <RowControls>
-        {done ? (
-          <RowButton onClick={() => askRemove(i)}>Remove</RowButton>
-        ) : (
-          <>
-            {running
-              ? <RowButton onClick={run(() => stopDownload(i.rom_id))}>Cancel</RowButton>
-              : <RowButton disabled={!game} onClick={run(() => download(i.rom_id))}>Resume</RowButton>}
-            <RowMoreButton label={`More for ${i.name}`} onClick={more} />
-          </>
-        )}
-      </RowControls>
-    </SettingsRow>
-  );
-}
-
-function Group({ title, installs, state }: { title: string; installs: Install[]; state: State }) {
-  const progress = useProgress();
-  if (!installs.length) return null;
-  return (
-    <SettingsSection title={title}>
-      {[...installs].sort(byName).map((i) => (
-        <GameRow key={i.rom_id} i={i} game={state.library.games.find((g) => g.rom_id === i.rom_id)} progress={progress[i.rom_id]} />
-      ))}
-    </SettingsSection>
-  );
-}
+import { RowButton, RowControls, SettingsBody, SettingsRow } from "../kit/settings";
+import { run } from "./common";
 
 function Folder({ state }: { state: State }) {
   const current = state.downloads.roms_dir;
@@ -83,19 +28,27 @@ function Folder({ state }: { state: State }) {
   );
 }
 
+// Steam's own Storage page manages our games; the list on its own page is the fallback.
+function Games({ state }: { state: State }) {
+  const count = state.installs.length;
+  return (
+    <SettingsSection title="Games">
+      <SettingsRow title="Manage games" subtitle={count ? "Use if Steam's Storage settings don't work." : "No games on this device"}>
+        {count > 0 && (
+          <RowControls>
+            <RowButton onClick={() => Navigation.Navigate(MANAGE_GAMES_ROUTE)}>Open</RowButton>
+          </RowControls>
+        )}
+      </SettingsRow>
+    </SettingsSection>
+  );
+}
+
 export function Storage({ state }: { state: State }) {
-  const of = (...states: Install["state"][]) => state.installs.filter((i) => states.includes(i.state));
   return (
     <SettingsBody>
       <Folder state={state} />
-      <Group title="Downloading" installs={of("queued", "downloading", "paused")} state={state} />
-      <Group title="Incomplete" installs={of("incomplete", "failed")} state={state} />
-      <Group title="Installed" installs={of("installed")} state={state} />
-      {!state.installs.length && (
-        <SettingsSection title="Games">
-          <SettingsRow title="No games on this device" />
-        </SettingsSection>
-      )}
+      <Games state={state} />
     </SettingsBody>
   );
 }
