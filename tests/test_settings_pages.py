@@ -123,7 +123,8 @@ async def test_bios_from_romm_needs_a_signed_in_device(app):
 def test_the_bios_folder_of_each_emulator_that_needs_one(app):
     needing = {e.id: [b["platform"] for b in e.status()["bios"]] for e in app.emulators.values()}
     assert needing == {"retroarch": ["saturn", "segacd", "3do"], "pcsx2": ["ps2"], "dolphin": [], "cemu": ["wiiu"], "rpcs3": ["ps3"], "shadps4": ["ps4"],
-                       "kyty": [], "xenia": [], "lichii": ["switch"]}
+                       "kyty": [], "xenia": [], "lichii": ["switch"], "flycast": ["dc"], "xemu": ["xbox"], "melonds": ["nds"], "ppsspp": [],
+                       "azahar": [], "vita3k": ["psvita"]}
 
 
 def _game(rom_id, slug, platform):
@@ -243,7 +244,8 @@ async def test_pcsx2_installs_one_bios_names_it_in_its_settings_and_can_remove_i
 
 
 def test_emulators_are_listed_oldest_system_first(app):
-    assert list(app.emulators) == ["retroarch", "pcsx2", "dolphin", "xenia", "rpcs3", "cemu", "shadps4", "lichii", "kyty"]
+    assert list(app.emulators) == ["retroarch", "flycast", "pcsx2", "dolphin", "xemu", "melonds", "ppsspp", "xenia", "rpcs3", "azahar", "vita3k", "cemu",
+                                   "shadps4", "lichii", "kyty"]
 
 
 async def test_the_files_page_gives_each_need_its_files_on_the_device_and_on_romm(app):
