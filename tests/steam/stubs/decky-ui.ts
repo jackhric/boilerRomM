@@ -2,6 +2,7 @@
 export { afterPatch, beforePatch, callOriginal, replacePatch } from "../../../node_modules/@decky/ui/dist/utils/patcher.js";
 
 export const findModuleExport = (filter: (e: unknown) => boolean) => (globalThis as any).__steamExports?.find(filter);
+export const findClassModule = (filter: (m: unknown) => boolean) => (globalThis as any).__steamClassModules?.find(filter);
 export const fakeRenderComponent = (fn: () => unknown) => fn();
 export function findInReactTree(node: any, filter: (n: any) => boolean): any {
   if (!node || typeof node !== "object") return undefined;

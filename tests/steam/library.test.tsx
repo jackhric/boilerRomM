@@ -5,6 +5,8 @@ import { setGames } from "../../src/steam/core/games";
 import { wrapDownloadsClient } from "../../src/steam/downloads/client";
 import { API_METHODS } from "../../src/steam/downloads/internals";
 import { withUninstall } from "../../src/steam/library/menu";
+import { installGameInfo } from "../../src/steam/library/gameinfo";
+import { installLogoWarmup, warmLogos } from "../../src/steam/library/logos";
 import { installInstalledFilesPage, withInstalledFiles } from "../../src/steam/library/properties";
 import { applyStatus, DOWNLOAD_PAUSED, DOWNLOADING, installPlayButton, READY_TO_LAUNCH, setDownloadProgress, wantedStatus } from "../../src/steam/library/status";
 import { installUninstallRouting, splitUninstall } from "../../src/steam/library/uninstall";
@@ -172,5 +174,101 @@ describe("properties pages", () => {
     expect(patched(OURS).props.children.props.pages).toHaveLength(3);
     undo();
     expect(patched(OURS)).toEqual(plain(OURS));
+  });
+});
+
+describe("game info", () => {
+  const FRAME = { AppGameInfoContainer: "frame", AppDetailsExpanded: "open", AppDetailsCollapsed: "shut", GameInfoShadow: "shadow", Glassy: "glassy" };
+  const steamRender = vi.fn(function (this: any) {
+    return createElement("div", null, "Steam's panel");
+  });
+  class Panel {
+    m_contentRef = { current: null };
+    state = { gameInfoHeight: 0 };
+    constructor(public props: any) {}
+    setBoxHeight() {}
+    onCollapseStarted() {}
+    render() {
+      return steamRender.call(this);
+    }
+  }
+  const Ours = () => null;
+  const setup = () => {
+    Object.assign(globalThis, { __steamExports: [Panel], __steamClassModules: [FRAME] });
+    return installGameInfo(Ours);
+  };
+  const panel = (appid: number) => new Panel({ overview: { appid }, expand: true, collapsible: false });
+
+  it("leaves Steam's panel to every app that is not ours", () => {
+    weOwn();
+    const undo = setup();
+    for (const appid of [STEAM_APP, OTHER_SHORTCUT]) expect(panel(appid).render()).toEqual(createElement("div", null, "Steam's panel"));
+    expect(steamRender).toHaveBeenCalledTimes(2);
+    undo();
+  });
+
+  it("draws ours in Steam's frame for a game of ours in any state, and undo gives Steam's back", () => {
+    setGames([tracked({ state: "downloading" })], []);
+    const original = Panel.prototype.render;
+    steamRender.mockClear();
+    const undo = setup();
+    const p = panel(OURS);
+    const out: any = p.render();
+    expect(out.props.className).toBe("frame open glassy");
+    expect(out.ref ?? out.props.ref).toBe(p.m_contentRef);
+    expect(out.props.children[0].type).toBe(Ours);
+    expect(out.props.children[0].props.game.appid).toBe(OURS);
+    expect(steamRender).not.toHaveBeenCalled();
+    undo();
+    expect(Panel.prototype.render).toBe(original);
+    expect(panel(OURS).render()).toEqual(createElement("div", null, "Steam's panel"));
+  });
+
+  it("leaves the panel to Steam when what it sizes itself by is missing", () => {
+    weOwn();
+    const undo = setup();
+    const p = panel(OURS);
+    (p as any).m_contentRef = undefined;
+    expect(p.render()).toEqual(createElement("div", null, "Steam's panel"));
+    undo();
+  });
+});
+
+describe("logo warm-up", () => {
+  const app = (appid: number, custom = true, mtime = 1) => ({ appid, rt_custom_image_mtime: mtime, BHasCustomImages: () => custom });
+  const steam = (apps: ReturnType<typeof app>[]) => {
+    const GetCustomLogoPosition = vi.fn();
+    const byId = new Map(apps.map((a) => [a.appid, a]));
+    Object.assign(globalThis, {
+      appStore: { m_bIsInitialized: true, GetAppOverviewByAppID: (id: number) => byId.get(id) },
+      appDetailsStore: { GetCustomLogoPosition, SaveCustomLogoPosition: vi.fn(), ClearCustomLogoPosition: vi.fn() },
+    });
+    return { GetCustomLogoPosition, byId };
+  };
+
+  it("asks Steam about our games only, once until their artwork changes", () => {
+    setGames([tracked(), tracked({ appid: OURS + 5, rom_id: 2 })], []);
+    const { GetCustomLogoPosition, byId } = steam([app(OURS), app(OURS + 5, false), app(STEAM_APP), app(OTHER_SHORTCUT)]);
+    const asked = new Set<string>();
+    warmLogos(asked);
+    warmLogos(asked);
+    expect(GetCustomLogoPosition.mock.calls.map(([o]) => o.appid)).toEqual([OURS]);
+    byId.set(OURS, app(OURS, true, 2));
+    warmLogos(asked);
+    expect(GetCustomLogoPosition).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits for Steam's app list, and follows the games as they change", () => {
+    const { GetCustomLogoPosition } = steam([app(OURS)]);
+    (globalThis as any).appStore.m_bIsInitialized = false;
+    weOwn();
+    const undo = installLogoWarmup();
+    expect(GetCustomLogoPosition).not.toHaveBeenCalled();
+    (globalThis as any).appStore.m_bIsInitialized = true;
+    weOwn();
+    expect(GetCustomLogoPosition).toHaveBeenCalledTimes(1);
+    undo();
+    setGames([tracked({ appid: OURS })], []);
+    expect(GetCustomLogoPosition).toHaveBeenCalledTimes(1);
   });
 });

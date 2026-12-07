@@ -4,6 +4,7 @@ import { FaCog, FaDrumstickBite } from "react-icons/fa";
 import { start } from "./app/start";
 import { CONSOLE_ROUTE, GAME_ROUTE, EMULATOR_FILES_ROUTE, GITHUB_SIGNIN_ROUTE, MANAGE_GAMES_ROUTE, SETTINGS_ROUTE, SETUP_ROUTE, STORE_ROUTE } from "./domain/routes";
 import { useBackendState } from "./state";
+import { SteamGameInfo } from "./ui/game/SteamGameInfo";
 import { ConsolePage, GamePage, StorePage } from "./ui/routes";
 import { SettingsPage } from "./ui/settings/SettingsPage";
 import { GitHubSigninPage } from "./ui/settings/GitHubSignin";
@@ -71,7 +72,7 @@ export default definePlugin(() => {
       Navigation.Navigate(next.setup_done ? STORE_ROUTE : SETUP_ROUTE);
       Navigation.CloseSideMenus();
     }
-  });
+  }, SteamGameInfo);
   return {
     name: "boilerRomM",
     titleView: (

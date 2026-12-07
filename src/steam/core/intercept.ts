@@ -50,17 +50,17 @@ export function resetHookHealth() {
 /**
  * Takes over `api[method]` for our games only. `ours(args)` decides; only when it returns true does `handle(args)`
  * run, and its result is what the caller gets. `handle` may return PASS (after changing `args` in place) to let
- * Steam's function run after all.
+ * Steam's function run after all. Both are called with the `this` Steam's function was called with.
  */
 export const PASS = callOriginal;
-export function intercept(name: string, api: any, method: string, ours: (args: any[]) => boolean, handle: (args: any[]) => unknown): Undo {
+export function intercept(name: string, api: any, method: string, ours: (this: any, args: any[]) => boolean, handle: (this: any, args: any[]) => unknown): Undo {
   return tweak(name, () => {
     if (!api || !isFn(api[method])) return;
     healthOf(name);
-    const patch = replacePatch(api, method, (args: any[]) => {
-      if (guarded(name, () => ours(args)) !== true) return callOriginal;
+    const patch = replacePatch(api, method, function (this: unknown, args: any[]) {
+      if (guarded(name, () => ours.call(this, args)) !== true) return callOriginal;
       try {
-        return handle(args);
+        return handle.call(this, args);
       } catch (err) {
         failed(name, err);
         return callOriginal;

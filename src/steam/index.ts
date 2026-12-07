@@ -5,6 +5,8 @@ import { hookHealth } from "./core/intercept";
 import { activeTweaks, installReloadGuard, restoreAll, Undo } from "./core/tweak";
 import { Control, publishDownloads, publishProgress, startBridge } from "./downloads/bridge";
 import { OurDownload } from "./downloads/inject";
+import { GameInfoPanel, installGameInfo } from "./library/gameinfo";
+import { installLogoWarmup } from "./library/logos";
 import { installManageMenu } from "./library/menu";
 import { installInstalledFilesPage } from "./library/properties";
 import { installPlayButton, setDownloadProgress } from "./library/status";
@@ -12,9 +14,12 @@ import { installUninstallRouting } from "./library/uninstall";
 import { installInstalledDetails } from "./storage/details";
 import { installStorageRows } from "./storage/rows";
 
-export { ensureArt, iconPng, setSgdbArt, SGDB_KINDS } from "./art";
+export { ensureArt, iconPng, setSgdbArt, SGDB_KINDS, shrinkStoredArt } from "./art";
 export type { SgdbKind } from "./art";
 export { launchIfRequested, publishDownloads, toastOutcome } from "./downloads/bridge";
+export type { TrackedGame } from "./core/games";
+export { gameInfoClasses, ShortcutPortrait, steamFeature } from "./library/gameinfo";
+export type { GameInfoPanel, SteamFeature, SteamFeatureKind } from "./library/gameinfo";
 export { NativeTabRow, playTabSound } from "./native";
 export { SettingsSection, settingsPages, useTransparentHeader } from "./settings";
 export { addToCollection, clearDerivedArt, ensureShortcut, hasShortcut, removeShortcut, runShortcut, setCapsule, waitForOverview } from "./shortcuts";
@@ -24,6 +29,8 @@ export type SteamDeps = {
   control: Control;
   /** Steam's Uninstall, confirmed, for one of our games. */
   uninstall(rom_id: number): unknown;
+  /** What a game of ours shows in its Game Info tab, in place of Steam's "details are unavailable". */
+  gameInfo: GameInfoPanel;
 };
 
 /** Installs every hook. The returned undo puts Steam back exactly as it was. */
@@ -37,6 +44,8 @@ export function installSteam(deps: SteamDeps): Undo {
     installPlayButton(),
     installManageMenu(),
     installInstalledFilesPage(),
+    installGameInfo(deps.gameInfo),
+    installLogoWarmup(),
   ];
   return () => {
     for (const u of undos.reverse()) u();

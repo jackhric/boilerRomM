@@ -9,5 +9,5 @@ beforeEach(() => {
   restoreAll();
   resetHookHealth();
   setGames([], []);
-  for (const k of ["SteamClient", "appStore", "appDetailsStore", "installFolderStore", "__steamExports"]) delete (globalThis as any)[k];
+  for (const k of ["SteamClient", "appStore", "appDetailsStore", "installFolderStore", "__steamExports", "__steamClassModules"]) delete (globalThis as any)[k];
 });

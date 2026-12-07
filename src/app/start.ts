@@ -1,15 +1,27 @@
 // Connects the backend to Steam for as long as the plugin is loaded.
 import { downloadControl, getState, launchTarget, onProgress, onState, State } from "../api";
-import { ensureArt, ensureShortcut, installSteam, launchIfRequested, publishDownloads, steamDiagnostics, steamProgress, syncSteam, toastOutcome } from "../steam";
+import { ensureArt, ensureShortcut, GameInfoPanel, installSteam, launchIfRequested, publishDownloads, shrinkStoredArt, steamDiagnostics, steamProgress, syncSteam, toastOutcome } from "../steam";
 import { download, removeFromDevice } from "./games";
 import { shortcutRepair } from "./shortcuts";
 
-/** `onState` sees each new state together with the one before it. Returns what undoes everything. */
-export function start(onStateChange: (next: State, previous: State | undefined) => void): () => void {
+/** Art stored before it was scaled to Steam's sizes is scaled now, one game at a time, once per load. */
+async function shrinkAll(s: State) {
+  for (const i of s.installs ?? []) {
+    if (!i.appid) continue;
+    await shrinkStoredArt(i.appid).catch(() => []);
+  }
+}
+
+/**
+ * `onState` sees each new state together with the one before it; `gameInfo` is what our games show in Steam's Game
+ * Info tab. Returns what undoes everything.
+ */
+export function start(onStateChange: (next: State, previous: State | undefined) => void, gameInfo: GameInfoPanel): () => void {
   let latest: State | undefined;
   const stopSteam = installSteam({
     control: (action, appid, value) => downloadControl(action, appid, value),
     uninstall: (rom_id) => removeFromDevice(rom_id),
+    gameInfo,
   });
   const repair = shortcutRepair(() => latest?.installs ?? []);
   const follow = (s: State) => {
@@ -36,6 +48,7 @@ export function start(onStateChange: (next: State, previous: State | undefined) 
       follow(s);
       // The Downloads rows show the wide art, which the previous instance's undo cleared.
       for (const d of s.downloads.items) if (d.appid) ensureArt(d.appid, d.name);
+      void shrinkAll(s);
     })
     .catch(() => {});
   // Test hook for the Decky Toolkit (cef_evaluate): the same calls the UI makes.

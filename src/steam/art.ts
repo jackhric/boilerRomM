@@ -145,16 +145,41 @@ export const SGDB_KINDS = Object.keys(SGDB_TYPES) as SgdbKind[];
 const LOGO_POSITION: LogoPosition = { pinnedPosition: "BottomLeft", nWidthPct: 50, nHeightPct: 50 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Steam stores png and jpg; anything else (webp) is redrawn as png. */
-async function steamFormat(img: { base64: string; format: string }): Promise<{ base64: string; format: string } | undefined> {
-  if (img.format === "png" || img.format === "jpg") return img;
-  const el = await loadImage(`data:image/${img.format || "png"};base64,${img.base64}`);
-  if (!el) return undefined;
+// The largest of each kind Steam's own library art comes in. SteamGridDB's can be many times that (a 4808x1390 logo),
+// and Steam decodes the file the first time a page shows it, so the art arrives after the page does.
+const MAX_SIZE: Record<SgdbKind, { w: number; h: number }> = {
+  grid: { w: 600, h: 900 },
+  hero: { w: 1920, h: 620 },
+  logo: { w: 1280, h: 720 },
+  wide: { w: 920, h: 430 },
+};
+
+/** The size an image of `kind` is stored at: its own, or scaled down to fit Steam's. */
+export function fitSize(kind: SgdbKind, w: number, h: number): { w: number; h: number } {
+  const max = MAX_SIZE[kind];
+  const s = Math.min(1, max.w / w, max.h / h);
+  return { w: Math.max(1, Math.round(w * s)), h: Math.max(1, Math.round(h * s)) };
+}
+
+function redraw(el: HTMLImageElement, w: number, h: number, format: "png" | "jpg"): { base64: string; format: string } {
   const c = document.createElement("canvas");
-  c.width = el.naturalWidth;
-  c.height = el.naturalHeight;
-  c.getContext("2d")!.drawImage(el, 0, 0);
-  return { base64: c.toDataURL("image/png").split(",")[1], format: "png" };
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(el, 0, 0, w, h);
+  return { base64: c.toDataURL(format === "png" ? "image/png" : "image/jpeg", 0.9).split(",")[1], format };
+}
+
+/** An image as Steam should store it: png or jpg (it takes nothing else) and no larger than its own art of the kind. */
+export async function forSteam(img: { base64: string; format: string }, kind: SgdbKind): Promise<{ base64: string; format: string } | undefined> {
+  const stored = img.format === "png" || img.format === "jpg";
+  const el = await loadImage(`data:image/${img.format === "jpg" ? "jpeg" : img.format || "png"};base64,${img.base64}`);
+  if (!el) return stored ? img : undefined;
+  const size = fitSize(kind, el.naturalWidth, el.naturalHeight);
+  if (stored && size.w === el.naturalWidth && size.h === el.naturalHeight) return img;
+  // A logo stays png for its transparency; the rest become jpg like Steam's own.
+  return redraw(el, size.w, size.h, kind === "logo" ? "png" : "jpg");
 }
 
 /**
@@ -184,7 +209,7 @@ export function setSgdbArt(appid: number, images: Partial<Record<SgdbKind, { bas
       });
       (async () => {
         for (const k of kinds) {
-          const img = await steamFormat(images[k]!);
+          const img = await forSteam(images[k]!, k);
           if (cancelled) break;
           if (!img) continue;
           const type = SGDB_TYPES[k];
@@ -216,4 +241,27 @@ export function setSgdbArt(appid: number, images: Partial<Record<SgdbKind, { bas
     });
     if (!started) resolve(done);
   });
+}
+
+const STORED_SUFFIX: Record<SgdbKind, string> = { grid: "p", hero: "_hero", logo: "_logo", wide: "" };
+
+/**
+ * Scales down artwork Steam already holds for one of our shortcuts where it is larger than Steam's own, and resolves
+ * with the kinds it rewrote. Each file is rewritten in its own format, so it is replaced in place, never cleared first.
+ */
+export async function shrinkStoredArt(appid: number): Promise<SgdbKind[]> {
+  const a = apps();
+  if (!a) return [];
+  const shrunk: SgdbKind[] = [];
+  for (const kind of SGDB_KINDS) {
+    const url = await firstFound(`${appid}${STORED_SUFFIX[kind]}`);
+    const el = url ? await loadImage(url) : undefined;
+    if (!url || !el) continue;
+    const size = fitSize(kind, el.naturalWidth, el.naturalHeight);
+    if (size.w === el.naturalWidth && size.h === el.naturalHeight) continue;
+    const img = redraw(el, size.w, size.h, /\.png\?/.test(url) ? "png" : "jpg");
+    await a.SetCustomArtworkForApp(appid, img.base64, img.format, SGDB_TYPES[kind]);
+    shrunk.push(kind);
+  }
+  return shrunk;
 }

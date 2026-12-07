@@ -24,6 +24,9 @@ export type Overview = {
   display_name?: string;
   sort_as?: string;
   rt_last_time_played?: number;
+  /** When the custom artwork last changed. */
+  rt_custom_image_mtime?: number;
+  BHasCustomImages?(): boolean;
   m_gameid?: string;
   local_per_client_data?: { display_status: number; status_percentage: number };
   GetPerClientData?(client: string): { clientid?: string } | undefined;

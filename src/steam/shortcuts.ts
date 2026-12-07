@@ -1,5 +1,6 @@
 // Steam library shortcuts for downloaded games, through SteamClient.Apps. Every call checks the internal first and
 // returns 0/false instead of throwing, so the download flow works without a shortcut when Steam changes.
+import { forSteam } from "./art";
 import { appsLoaded, client, collectionStore, overview as overviewOf } from "./core/steam";
 import { tweak, warnOnce } from "./core/tweak";
 
@@ -105,8 +106,10 @@ export async function setCapsule(appid: number, cover: { base64: string; format:
   if (!a || !appid || !cover.base64 || typeof a.SetCustomArtworkForApp !== "function") return false;
   try {
     // A capsule of the other format from an earlier run would otherwise shadow this one (Steam prefers .png).
+    const img = await forSteam(cover, "grid");
+    if (!img) return false;
     (a as any).ClearCustomArtworkForApp?.(appid, GRID_PORTRAIT);
-    await a.SetCustomArtworkForApp(appid, cover.base64, cover.format, GRID_PORTRAIT);
+    await a.SetCustomArtworkForApp(appid, img.base64, img.format, GRID_PORTRAIT);
     return true;
   } catch (err) {
     warnOnce("capsule art", err);
