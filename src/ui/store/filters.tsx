@@ -1,7 +1,7 @@
 import { Focusable, Menu, MenuItem, showContextMenu, TextField } from "@decky/ui";
 import { ReactNode, RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { FaChevronDown, FaHdd, FaSearch, FaTimes } from "react-icons/fa";
-import { ConsoleEntry, Filters, filtersActive } from "../../domain/catalog";
+import { ConsoleEntry, CreditKind, Filters, filtersActive } from "../../domain/catalog";
 import { Button, C } from "../kit";
 
 let rememberedQuery = "";
@@ -62,6 +62,8 @@ export const ICON = { width: 36, padding: 0 } as const;
 export interface FilterBarProps {
   consoles: ConsoleEntry[];
   genres: string[];
+  /** Game modes to offer, e.g. "Single player". */
+  modes: string[];
   value: Filters;
   onChange: (f: Filters) => void;
   searching: boolean;
@@ -69,7 +71,9 @@ export interface FilterBarProps {
   children?: ReactNode;
 }
 
-export function FilterBar({ consoles, genres, value, onChange, searching, onClear, children }: FilterBarProps) {
+const CREDIT_LABEL: Record<CreditKind, string> = { developer: "Developer", publisher: "Publisher", franchise: "Series" };
+
+export function FilterBar({ consoles, genres, modes, value, onChange, searching, onClear, children }: FilterBarProps) {
   const bar = useRef<HTMLDivElement>(null);
   const menu = (label: string, items: { name: string; apply: () => void }[]) => (el: HTMLDivElement | null) =>
     showContextMenu(
@@ -108,6 +112,22 @@ export function FilterBar({ consoles, genres, value, onChange, searching, onClea
       >
         {value.genre || "All genres"}{chevron}
       </Button>
+      {(modes.length > 0 || value.mode) && (
+        <Button
+          label="Players"
+          onClick={menu("Players", [
+            { name: "Any players", apply: () => onChange({ ...value, mode: "" }) },
+            ...modes.map((mode) => ({ name: mode, apply: () => onChange({ ...value, mode }) })),
+          ])}
+        >
+          {value.mode || "Any players"}{chevron}
+        </Button>
+      )}
+      {value.credit && (
+        <Button label={`Show every ${CREDIT_LABEL[value.credit.kind].toLowerCase()}`} onClick={() => onChange({ ...value, credit: null })} style={{ background: C.blue }}>
+          {CREDIT_LABEL[value.credit.kind]}: {value.credit.name}<FaTimes size={11} style={{ marginLeft: 8 }} />
+        </Button>
+      )}
       <Button
         label={value.installed ? "Show all games" : "Only on this device"}
         onClick={() => onChange({ ...value, installed: !value.installed })}

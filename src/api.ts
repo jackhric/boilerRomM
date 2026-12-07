@@ -18,6 +18,11 @@ export interface Game {
   added_at: string;
   release_year: number | null;
   genres: string[];
+  developers: string[];
+  publishers: string[];
+  franchises: string[];
+  /** IGDB's game modes, e.g. "Single player", "Co-operative". */
+  game_modes: string[];
   /** 0-100, from RomM's metadata, or null. */
   rating: number | null;
   multi: boolean;

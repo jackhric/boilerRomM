@@ -1,12 +1,9 @@
 // A request to open the store's Browse section already filtered, e.g. from a game page's "View more".
 import { Navigation } from "@decky/ui";
+import { Filters } from "../../domain/catalog";
 import { STORE_ROUTE } from "../../domain/routes";
 
-export interface BrowseFilter {
-  query?: string;
-  genre?: string;
-  platformId?: number;
-}
+export type BrowseFilter = Partial<Omit<Filters, "installed">> & { query?: string };
 
 let pending: BrowseFilter | undefined;
 

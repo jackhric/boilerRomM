@@ -9,7 +9,7 @@ import { NativeTabRow, playTabSound } from "../../steam";
 import { Remember, SpotlightStyle } from "./catalog";
 import { SearchField, setRememberedQuery, useSearch } from "./filters";
 import { LibraryView, presetLibrary } from "./LibraryView";
-import { backdropOf, StoreModel } from "../../domain/catalog";
+import { backdropOf, NO_FILTERS, StoreModel } from "../../domain/catalog";
 import { useGameDetails } from "../game/details";
 import { revealPageTop, useReturnFocus } from "../kit/focus";
 import { useVideo, warmVideos } from "../kit/video";
@@ -45,8 +45,9 @@ export function makeStore(Body: FC<DiscoverProps>): FC<StoreProps> {
     request.current = takeBrowseRequest();
     if (request.current) {
       rememberedSection = "browse";
-      presetLibrary("browse", { platformId: request.current.platformId ?? 0, genre: request.current.genre ?? "", installed: false });
-      setRememberedQuery(request.current.query ?? "");
+      const { query, ...filters } = request.current;
+      presetLibrary("browse", { ...NO_FILTERS, ...filters });
+      setRememberedQuery(query ?? "");
     }
   }
   const [section, setSection] = useState(rememberedSection);

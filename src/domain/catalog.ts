@@ -167,10 +167,16 @@ export function tagsOf(game: Game, details?: GameDetails): string[] {
   return [...new Set(all.filter(Boolean))];
 }
 
-export interface Filters { platformId: number; genre: string; installed: boolean }
-export const NO_FILTERS: Filters = { platformId: 0, genre: "", installed: false };
+export type CreditKind = "developer" | "publisher" | "franchise";
+/** A developer, publisher or series, picked from a game's info: there are too many of them to offer in a menu. */
+export interface Credit { kind: CreditKind; name: string }
 
-export const filtersActive = (f: Filters) => f.platformId !== 0 || f.genre !== "" || f.installed;
+export interface Filters { platformId: number; genre: string; mode: string; credit: Credit | null; installed: boolean }
+export const NO_FILTERS: Filters = { platformId: 0, genre: "", mode: "", credit: null, installed: false };
+
+export const filtersActive = (f: Filters) => f.platformId !== 0 || f.genre !== "" || f.mode !== "" || f.credit !== null || f.installed;
+
+const CREDITS: Record<CreditKind, (g: Game) => string[]> = { developer: (g) => g.developers, publisher: (g) => g.publishers, franchise: (g) => g.franchises };
 
 const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").filter(Boolean);
 
@@ -180,6 +186,8 @@ export function applyFilters(games: Game[], f: Filters, query: string): Game[] {
   return games.filter((g) => {
     if (f.platformId && g.platform_id !== f.platformId) return false;
     if (f.genre && !g.genres.includes(f.genre)) return false;
+    if (f.mode && !g.game_modes.includes(f.mode)) return false;
+    if (f.credit && !CREDITS[f.credit.kind](g).includes(f.credit.name)) return false;
     if (f.installed && g.status !== "installed") return false;
     if (!terms.length) return true;
     const name = ` ${words(g.name).join(" ")}`;

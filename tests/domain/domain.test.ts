@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyFilters, forYouRow, NO_FILTERS, rotate, sortGames, storeModel, tagsOf } from "../../src/domain/catalog";
+import { applyFilters, Filters, filtersActive, forYouRow, NO_FILTERS, rotate, sortGames, storeModel, tagsOf } from "../../src/domain/catalog";
 import { formatAgo, formatDate, formatHours, formatSize, percent, scoreWord } from "../../src/domain/format";
 import { ACTION_LABELS, actionKind, canRemove, statusText } from "../../src/domain/status";
 import { describeProblem } from "../../src/domain/problem";
@@ -56,6 +56,19 @@ describe("catalog", () => {
     expect(ids({ ...NO_FILTERS, platformId: 1 })).toEqual([1, 2]);
     expect(ids({ ...NO_FILTERS, genre: "Racing" })).toEqual([3]);
     expect(ids({ ...NO_FILTERS, installed: true }, "mario")).toEqual([1]);
+  });
+
+  it("filters by game mode and by a developer, publisher or series", () => {
+    const games = [
+      game({ rom_id: 1, developers: ["Game Freak"], publishers: ["Nintendo"], franchises: ["Pokémon"], game_modes: ["Single player", "Multiplayer"] }),
+      game({ rom_id: 2, developers: ["HAL Laboratory"], publishers: ["Nintendo"], franchises: ["Kirby"], game_modes: ["Single player"] }),
+    ];
+    const ids = (f: Partial<Filters>) => applyFilters(games, { ...NO_FILTERS, ...f }, "").map((g) => g.rom_id);
+    expect(ids({ mode: "Multiplayer" })).toEqual([1]);
+    expect(ids({ credit: { kind: "publisher", name: "Nintendo" } })).toEqual([1, 2]);
+    expect(ids({ credit: { kind: "developer", name: "HAL Laboratory" } })).toEqual([2]);
+    expect(ids({ credit: { kind: "franchise", name: "Nintendo" } })).toEqual([]);
+    expect(filtersActive({ ...NO_FILTERS, credit: { kind: "franchise", name: "Kirby" } })).toBe(true);
   });
 
   it("sorts without touching the list it was given", () => {

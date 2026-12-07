@@ -7,6 +7,8 @@ import { applyFilters, ConsoleEntry, Filters, NO_FILTERS, sortGames, topRated } 
 
 const PAGE = 84;
 
+const distinctSorted = (names: string[]) => [...new Set(names)].sort((a, b) => a.localeCompare(b));
+
 interface Saved { filters: Filters; limit: number }
 const memory = new Map<string, Saved>();
 
@@ -36,7 +38,8 @@ export function LibraryView({ id, title, games, consoles = [], order, cap, query
   const saved = memory.get(id);
   const [filters, setFilters] = useState(saved?.filters ?? NO_FILTERS);
   const [limit, setLimit] = useState(saved?.limit ?? PAGE);
-  const genres = useMemo(() => [...new Set(games.flatMap((g) => g.genres))].sort((a, b) => a.localeCompare(b)), [games]);
+  const genres = useMemo(() => distinctSorted(games.flatMap((g) => g.genres)), [games]);
+  const modes = useMemo(() => distinctSorted(games.flatMap((g) => g.game_modes)), [games]);
   const pool = useMemo(() => (order === "rating" ? topRated(games) : order === "added" ? sortGames(games, "added") : games), [games, order]);
   const matched = useMemo(() => {
     const found = applyFilters(pool, filters, query);
@@ -78,6 +81,7 @@ export function LibraryView({ id, title, games, consoles = [], order, cap, query
       filterBar={{
         consoles,
         genres,
+        modes,
         value: filters,
         onChange: (f) => store(f, PAGE),
         searching,

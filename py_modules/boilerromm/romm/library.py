@@ -35,6 +35,10 @@ class Game:
     added_at: str = ""
     release_year: int | None = None
     genres: list[str] = field(default_factory=list)
+    developers: list[str] = field(default_factory=list)
+    publishers: list[str] = field(default_factory=list)
+    franchises: list[str] = field(default_factory=list)
+    game_modes: list[str] = field(default_factory=list)
     rating: float | None = None
     sgdb_id: int | None = None
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
@@ -60,6 +64,10 @@ class Game:
             added_at=rom.get("created_at", ""),
             release_year=time.gmtime(released / 1000).tm_year if isinstance(released, (int, float)) and released > 0 else None,
             genres=list(meta.get("genres") or [])[:3],
+            developers=list(meta.get("developers") or meta.get("companies") or [])[:3],
+            publishers=list(meta.get("publishers") or [])[:2],
+            franchises=list(meta.get("franchises") or []),
+            game_modes=list(meta.get("game_modes") or []),
             rating=round(meta["average_rating"]) if isinstance(meta.get("average_rating"), (int, float)) else None,
             sgdb_id=rom["sgdb_id"] if isinstance(rom.get("sgdb_id"), int) and rom["sgdb_id"] > 0 else None,
             raw=rom,
@@ -78,11 +86,11 @@ class Game:
             "screenshots": [client.url(u) for u in (r.get("merged_screenshots") or [])[:24]],
             "youtube_video_id": r.get("youtube_video_id") or "",
             "video": client.url(video) if video else "",
-            "developers": list(meta.get("developers") or meta.get("companies") or [])[:3],
-            "publishers": list(meta.get("publishers") or [])[:2],
-            "game_modes": list(meta.get("game_modes") or []),
+            "developers": self.developers,
+            "publishers": self.publishers,
+            "game_modes": self.game_modes,
             "player_count": meta.get("player_count") or "",
-            "franchises": list(meta.get("franchises") or []),
+            "franchises": self.franchises,
             "fs_name": self.fs_name,
             "released": time.strftime("%Y-%m-%d", time.gmtime(released / 1000)) if isinstance(released, (int, float)) and released > 0 else "",
             "genres": list(meta.get("genres") or []),
@@ -153,6 +161,7 @@ class Library:
                 "rom_id": g.rom_id, "name": g.name, "platform_id": g.platform_id, "platform": g.platform,
                 "slug": g.slug, "size_bytes": g.size_bytes, "cover": g.cover, "cover_large": g.cover_large,
                 "regions": g.regions, "added_at": g.added_at, "release_year": g.release_year, "genres": g.genres,
+                "developers": g.developers, "publishers": g.publishers, "franchises": g.franchises, "game_modes": g.game_modes,
                 "rating": g.rating, "multi": not g.single_file, "status": status, "sgdb_id": g.sgdb_id,
                 "art": art_of(g) if art_of else dict.fromkeys(ART_KINDS, ""),
             })
